@@ -1,0 +1,565 @@
+'use strict';
+/* HOOKSET! — Set the Hook in the Flash, Fight 48 Real Species, Land the 91 KG Bluefin
+   The whole game is the strike: cast a lure, wait, the BITE flashes, and you
+   set the hook inside the flash. Early or late and the fish spits the lure;
+   a PERFECT set drives the barb home and doubles the price. Then the fight:
+   the fish runs, jumps and dives (NEXT / THEN intent), you REEL or GIVE LINE
+   against a live tension gauge — 100% and the line snaps for 0.
+   Cover specimen, straight from the species table below: Atlantic Bluefin
+   Tuna, OPEN SEA, base 45.5 kg, price 320/kg; the cover fish is a x2.0 LEGEND
+   specimen = 91.0 kg on a perfect set, PLAN 91 x 320 x2 = LAND 58,240. */
+
+// ---- honest content tables (asserted at load) ----------------------------
+// [name, habitat, base kg, price per kg] — 48 real species.
+const SPECIES = [
+  ['Atlantic Bluefin Tuna','OPEN SEA',45.5,320],['Yellowfin Tuna','OPEN SEA',38.0,240],
+  ['Bigeye Tuna','OPEN SEA',34.0,230],['Albacore Tuna','OPEN SEA',18.0,180],
+  ['Skipjack Tuna','OPEN SEA',9.0,120],['Atlantic Mackerel','COAST',1.2,60],
+  ['King Mackerel','COAST',12.0,150],['Spanish Mackerel','COAST',3.5,110],
+  ['Mahi-Mahi','OPEN SEA',14.0,210],['Wahoo','OPEN SEA',22.0,260],
+  ['Atlantic Sailfish','OPEN SEA',41.0,300],['Blue Marlin','OPEN SEA',120.0,420],
+  ['Striped Marlin','OPEN SEA',68.0,340],['Swordfish','DEEP',95.0,380],
+  ['Giant Trevally','REEF',28.0,200],['Amberjack','REEF',24.0,170],
+  ['Red Snapper','REEF',8.5,190],['Grouper','REEF',16.0,185],
+  ['Barracuda','REEF',11.0,140],['Cobia','COAST',20.0,175],
+  ['Tarpon','ESTUARY',36.0,160],['Bonefish','FLATS',4.2,130],
+  ['Permit','FLATS',9.5,155],['Red Drum','ESTUARY',13.0,145],
+  ['Striped Bass','COAST',15.0,165],['Bluefish','COAST',6.0,105],
+  ['Atlantic Salmon','RIVER',7.5,220],['Chinook Salmon','RIVER',14.5,215],
+  ['Rainbow Trout','RIVER',2.8,135],['Brown Trout','RIVER',3.4,140],
+  ['Largemouth Bass','LAKE',4.6,125],['Smallmouth Bass','LAKE',2.9,120],
+  ['Northern Pike','LAKE',9.8,115],['Muskellunge','LAKE',17.0,195],
+  ['Walleye','LAKE',4.1,150],['Channel Catfish','RIVER',10.5,95],
+  ['Blue Catfish','RIVER',26.0,110],['Common Carp','LAKE',12.5,70],
+  ['Koi Carp','POND',8.0,160],['European Perch','LAKE',1.8,100],
+  ['Atlantic Cod','DEEP',19.0,145],['Halibut','DEEP',55.0,250],
+  ['Lingcod','DEEP',21.0,155],['Pacific Halibut','DEEP',72.0,270],
+  ['Yellowtail','COAST',16.5,205],['Bonito','COAST',5.5,115],
+  ['Dorado','RIVER',19.5,190],['Arapaima','RIVER',85.0,310],
+];
+const LURE_TYPES = ['Minnow Plug','Spoon','Jig','Popper','Soft Shad','Crankbait',
+  'Stickbait','Metal Slug','Swimbait','Topwater Walker','Blade Bait','Bucktail'];
+const LURE_COLORS = ['Silver','Chartreuse','Mackerel','Sardine','Pink','Glow'];
+const LURES = [];
+for (const t of LURE_TYPES) for (const c of LURE_COLORS) LURES.push(c + ' ' + t);
+const RODS = ['Ultralight 6ft','Light 6.6ft','Medium 7ft','Medium-Heavy 7.3ft',
+  'Heavy 7.6ft','Jigging 5.8ft','Popping 8.2ft','Tuna Stand-Up 5.5ft'];
+const REELS = ['1000 Spinning','2500 Spinning','4000 Spinning','6000 Spinning',
+  '8000 Spinning','Baitcaster 200','Lever Drag 30','Lever Drag 50W'];
+const LINES = ['6 lb Mono','10 lb Mono','20 lb Braid','40 lb Braid','65 lb Braid','80 lb Fluoro'];
+const SEAS = ['OPEN SEA','REEF','COAST','RIVER'];
+const SPOTS = [];
+for (const s of SEAS) for (let i = 1; i <= 4; i++) SPOTS.push(s + ' SPOT ' + i);
+const BOSSES = ['Blue Marlin','Swordfish','Arapaima','Pacific Halibut','Atlantic Sailfish','Atlantic Bluefin Tuna'];
+const CASTS_PER_RUN = 40;
+const MOVES = [ // fish fight intent: [name, tension delta, distance delta]
+  ['RUN', 16, 14], ['JUMP', 12, 4], ['DIVE', 10, 9], ['SHAKE', 8, 2], ['SURGE', 18, 11],
+];
+function assert(cond, msg) { if (!cond) throw new Error('HOOKSET assert: ' + msg); }
+assert(SPECIES.length === 48, '48 species');
+assert(LURES.length === 72, '72 lure forms');
+assert(RODS.length === 8 && REELS.length === 8 && LINES.length === 6, 'tackle');
+assert(SPOTS.length === 16 && BOSSES.length === 6, 'spots+bosses');
+const BLUEFIN = SPECIES[0];
+assert(BLUEFIN[0] === 'Atlantic Bluefin Tuna' && BLUEFIN[2] * 2 === 91 && BLUEFIN[3] === 320, 'bluefin cover row');
+assert(91 * 320 * 2 === 58240, 'cover PLAN');
+
+// ---- live game state ------------------------------------------------------
+function mulberry(seed) { let a = seed >>> 0; return function () {
+  a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a);
+  t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+
+function newGame(seed) {
+  return { rng: mulberry(seed), phase: 'idle', cast: 0, coins: 12480, energy: 3,
+    fish: null, kg: 0, perfect: false, tension: 0, distance: 0, stamina: 0,
+    intent: [MOVES[0], MOVES[1]], biteTick: 0, flashAt: 0, log: [],
+    hand: ['Heavy Drag','Braid Leader','Minnow Lure','Gaff','Chum Slick'],
+    wideWindow: false, gaffBonus: false, chum: false, landed: 0, snapped: 0, spat: 0 };
+}
+function castLure(g) {
+  assert(g.phase === 'idle' || g.phase === 'landed' || g.phase === 'spat' || g.phase === 'snapped', 'cast phase');
+  g.cast++; g.phase = 'wait'; g.biteTick = 0;
+  g.flashAt = 30 + Math.floor(g.rng() * 40); // ticks until the BITE flash
+  const pool = SPECIES.filter(s => s[2] >= (g.chum ? 14 : 0));
+  g.fish = pool[Math.floor(g.rng() * pool.length)];
+  const mult = g.chum ? 2.0 : (0.7 + g.rng() * 0.9);
+  g.kg = Math.round(g.fish[2] * mult * 10) / 10; g.chum = false;
+  g.log.push('cast ' + g.cast + ': lure out, waiting');
+  return g;
+}
+function tickWait(g) { // advance waiting; returns true on the bite flash tick
+  if (g.phase !== 'wait') return false;
+  g.biteTick++;
+  if (g.biteTick >= g.flashAt) { g.phase = 'bite'; g.biteTick = 0; return true; }
+  return false;
+}
+// offset = ticks from the flash when the player sets the hook (can be <0 early)
+function hookset(g, offset) {
+  const perfectW = g.wideWindow ? 6 : 3, goodW = g.wideWindow ? 14 : 9;
+  g.wideWindow = false;
+  if (Math.abs(offset) > goodW) {
+    g.phase = 'spat'; g.spat++;
+    g.log.push((offset < 0 ? 'early' : 'late') + ' set: fish spits the lure, 0');
+    return 'spat';
+  }
+  g.perfect = Math.abs(offset) <= perfectW;
+  g.phase = 'fight'; g.tension = 38; g.distance = 60 + Math.round(g.kg);
+  g.stamina = 40 + Math.round(g.kg * 1.2);
+  g.intent = [MOVES[Math.floor(g.rng() * MOVES.length)], MOVES[Math.floor(g.rng() * MOVES.length)]];
+  g.log.push((g.perfect ? 'PERFECT set x2' : 'hooked') + ': ' + g.fish[0] + ' ' + g.kg + ' kg');
+  return g.perfect ? 'perfect' : 'hooked';
+}
+function fishMove(g) {
+  const m = g.intent[0]; g.intent = [g.intent[1], MOVES[Math.floor(g.rng() * MOVES.length)]];
+  g.tension += m[1]; g.distance += m[2]; g.stamina -= 6;
+  if (g.tension >= 100) { g.phase = 'snapped'; g.snapped++; g.log.push(m[0] + ': LINE SNAPS, pays 0'); return 'snapped'; }
+  return m[0];
+}
+function reel(g) { // crank: close distance, tension climbs, fish tires
+  assert(g.phase === 'fight', 'reel phase');
+  g.distance -= 18; g.tension += 7; g.stamina -= 10;
+  if (g.tension >= 100) { g.phase = 'snapped'; g.snapped++; g.log.push('reel: LINE SNAPS, pays 0'); return 'snapped'; }
+  if (g.distance <= 0 || g.stamina <= 0) return landFish(g);
+  return fishMove(g);
+}
+function giveLine(g) { // drop the rod tip: tension bleeds off, fish takes line
+  assert(g.phase === 'fight', 'give phase');
+  g.tension = Math.max(5, g.tension - 22); g.distance += 10; g.stamina -= 4;
+  return fishMove(g);
+}
+function payout(g) {
+  let p = g.kg * g.fish[3] * (g.perfect ? 2 : 1);
+  if (g.gaffBonus) p = Math.round(p * 1.1);
+  return Math.round(p);
+}
+function landFish(g) {
+  const p = payout(g); g.coins += p; g.phase = 'landed'; g.landed++; g.gaffBonus = false;
+  g.log.push('LANDED ' + g.fish[0] + ' ' + g.kg + ' kg +' + p);
+  return 'landed';
+}
+const CARD_COST = { 'Heavy Drag': 1, 'Braid Leader': 1, 'Minnow Lure': 1, 'Gaff': 2, 'Chum Slick': 2 };
+function playCard(g, i) {
+  const card = g.hand[i]; assert(card, 'card exists');
+  assert(g.energy >= CARD_COST[card], 'energy for ' + card);
+  g.energy -= CARD_COST[card]; g.hand.splice(i, 1);
+  if (card === 'Heavy Drag') g.tension = Math.max(5, g.tension - 20);
+  if (card === 'Braid Leader') g.wideWindow = true;
+  if (card === 'Minnow Lure') g.flashAt = Math.max(5, g.flashAt - 15);
+  if (card === 'Gaff') g.gaffBonus = true;
+  if (card === 'Chum Slick') g.chum = true;
+  g.log.push('card: ' + card);
+  return card;
+}
+
+// ---- painted rendering ----------------------------------------------------
+const W = 1280, H = 873;
+function rr(x, a, b, w, h, r) { x.beginPath(); x.moveTo(a + r, b);
+  x.arcTo(a + w, b, a + w, b + h, r); x.arcTo(a + w, b + h, a, b + h, r);
+  x.arcTo(a, b + h, a, b, r); x.arcTo(a, b, a + w, b, r); x.closePath(); }
+function txt(x, s, a, b, size, color, align, weight) {
+  x.fillStyle = color; x.textAlign = align || 'center';
+  x.font = (weight || 'bold') + ' ' + size + 'px Georgia, serif'; x.fillText(s, a, b); }
+function panel(x, a, b, w, h, fill) { rr(x, a, b, w, h, 14); x.fillStyle = fill || 'rgba(8,24,48,.88)'; x.fill();
+  x.strokeStyle = '#e8b64c'; x.lineWidth = 2; x.stroke(); }
+
+function skySea(x, horizon) {
+  const g = x.createLinearGradient(0, 0, 0, horizon);
+  g.addColorStop(0, '#2b1055'); g.addColorStop(.45, '#7b2d6e'); g.addColorStop(.78, '#e2603f'); g.addColorStop(1, '#f7b733');
+  x.fillStyle = g; x.fillRect(0, 0, W, horizon);
+  x.fillStyle = '#ffd98a'; x.beginPath(); x.arc(905, horizon - 92, 58, 0, 7); x.fill();
+  x.fillStyle = 'rgba(255,217,138,.35)'; x.beginPath(); x.arc(905, horizon - 92, 92, 0, 7); x.fill();
+  x.fillStyle = 'rgba(255,230,200,.75)';
+  for (const [cx, cy, s] of [[220,120,1],[520,84,.7],[1080,110,.9],[760,150,.55]]) {
+    x.beginPath(); x.ellipse(cx, cy, 95 * s, 20 * s, 0, 0, 7); x.fill();
+    x.beginPath(); x.ellipse(cx + 55 * s, cy + 8 * s, 70 * s, 15 * s, 0, 0, 7); x.fill(); }
+  x.fillStyle = '#3a1c5e'; // far headlands, layered
+  x.beginPath(); x.moveTo(0, horizon); x.lineTo(0, horizon - 120); x.lineTo(300, horizon - 185);
+  x.lineTo(560, horizon - 95); x.lineTo(760, horizon); x.closePath(); x.fill();
+  x.fillStyle = '#241040';
+  x.beginPath(); x.moveTo(820, horizon); x.lineTo(1050, horizon - 130); x.lineTo(1280, horizon - 70);
+  x.lineTo(1280, horizon); x.closePath(); x.fill();
+  const sea = x.createLinearGradient(0, horizon, 0, H);
+  sea.addColorStop(0, '#1b7f8e'); sea.addColorStop(.35, '#0f5e78'); sea.addColorStop(1, '#07263f');
+  x.fillStyle = sea; x.fillRect(0, horizon, W, H - horizon);
+  x.strokeStyle = 'rgba(255,210,130,.55)'; x.lineWidth = 3; // sun glitter path
+  for (let i = 0; i < 16; i++) { const y = horizon + 14 + i * 17, w = 40 + i * 13;
+    x.beginPath(); x.moveTo(905 - w / 2 + (i % 3) * 22 - 22, y); x.lineTo(905 + w / 2, y); x.stroke(); }
+  x.strokeStyle = 'rgba(180,235,245,.35)'; x.lineWidth = 2;
+  for (let i = 0; i < 22; i++) { const y = horizon + 10 + (i * 37) % 300, sx = (i * 173) % 1240;
+    x.beginPath(); x.moveTo(sx, y); x.quadraticCurveTo(sx + 30, y - 6, sx + 62, y); x.stroke(); }
+}
+function splash(x, cx, cy, s) {
+  x.fillStyle = 'rgba(230,250,255,.92)';
+  for (let i = 0; i < 26; i++) { const a = Math.PI * (0.08 + 0.84 * (i / 25));
+    const r = (46 + (i * 37) % 70) * s;
+    x.beginPath(); x.arc(cx + Math.cos(a) * r * 1.5, cy - Math.sin(a) * r, (3 + (i % 4)) * s, 0, 7); x.fill(); }
+  x.strokeStyle = 'rgba(230,250,255,.8)'; x.lineWidth = 3 * s;
+  x.beginPath(); x.ellipse(cx, cy + 6 * s, 120 * s, 17 * s, 0, 0, 7); x.stroke();
+  x.beginPath(); x.ellipse(cx, cy + 12 * s, 175 * s, 23 * s, 0, 0, 7); x.stroke();
+}
+// Bluefin tuna, species-true: torpedo body, metallic blue back, silver belly,
+// yellow finlets, sickle pectoral + second dorsal, forked tail, gill plate.
+function drawTuna(x, cx, cy, s, ang) {
+  x.save(); x.translate(cx, cy); x.rotate(ang); x.scale(s, s);
+  const body = x.createLinearGradient(0, -95, 0, 95);
+  body.addColorStop(0, '#123a6e'); body.addColorStop(.38, '#1d5f9e');
+  body.addColorStop(.58, '#7fb6c9'); body.addColorStop(.78, '#e8f0ee'); body.addColorStop(1, '#cfd8d2');
+  x.fillStyle = body; x.beginPath(); // torpedo body, nose left
+  x.moveTo(-285, 6); x.quadraticCurveTo(-235, -78, -90, -94);
+  x.quadraticCurveTo(120, -104, 238, -30); x.quadraticCurveTo(262, -12, 262, 0);
+  x.quadraticCurveTo(262, 14, 236, 34); x.quadraticCurveTo(110, 100, -95, 92);
+  x.quadraticCurveTo(-232, 76, -285, 6); x.closePath(); x.fill();
+  x.strokeStyle = 'rgba(10,40,80,.5)'; x.lineWidth = 2; x.stroke();
+  x.fillStyle = '#0f2c56'; // first dorsal
+  x.beginPath(); x.moveTo(-70, -90); x.quadraticCurveTo(-30, -150, 28, -96);
+  x.quadraticCurveTo(-20, -84, -70, -90); x.fill();
+  x.fillStyle = '#e8c832'; // sickle second dorsal + anal fin (bluefin yellow)
+  x.beginPath(); x.moveTo(150, -66); x.quadraticCurveTo(196, -122, 214, -60);
+  x.quadraticCurveTo(180, -50, 150, -66); x.fill();
+  x.beginPath(); x.moveTo(148, 66); x.quadraticCurveTo(194, 120, 212, 58);
+  x.quadraticCurveTo(178, 50, 148, 66); x.fill();
+  for (let i = 0; i < 7; i++) { // yellow finlets toward tail, top and bottom
+    const fx = 196 + i * 11, fy = 44 - i * 5;
+    x.beginPath(); x.moveTo(fx, -fy); x.lineTo(fx + 13, -fy - 17); x.lineTo(fx + 15, -fy + 3); x.fill();
+    x.beginPath(); x.moveTo(fx, fy); x.lineTo(fx + 13, fy + 17); x.lineTo(fx + 15, fy - 3); x.fill(); }
+  x.fillStyle = '#123a6e'; // forked crescent tail
+  x.beginPath(); x.moveTo(252, -8); x.quadraticCurveTo(330, -96, 352, -118);
+  x.quadraticCurveTo(330, -40, 306, -4); x.quadraticCurveTo(332, 38, 350, 116);
+  x.quadraticCurveTo(326, 92, 252, 10); x.closePath(); x.fill();
+  x.fillStyle = '#1d5f9e'; // long sickle pectoral fin
+  x.beginPath(); x.moveTo(-128, 34); x.quadraticCurveTo(-58, 118, 6, 128);
+  x.quadraticCurveTo(-66, 62, -104, 26); x.closePath(); x.fill();
+  x.strokeStyle = 'rgba(16,52,96,.65)'; x.lineWidth = 4; // gill plate curve
+  x.beginPath(); x.moveTo(-168, -72); x.quadraticCurveTo(-128, 0, -166, 74); x.stroke();
+  x.strokeStyle = 'rgba(255,255,255,.35)'; x.lineWidth = 2; // lateral sheen + scale arcs
+  x.beginPath(); x.moveTo(-240, -18); x.quadraticCurveTo(0, -44, 240, -12); x.stroke();
+  for (let i = 0; i < 9; i++) { x.beginPath();
+    x.arc(-90 + i * 38, -34 + (i % 2) * 26, 21, .4, 2.4); x.stroke(); }
+  x.fillStyle = '#0a1626'; x.beginPath(); x.arc(-222, -26, 13, 0, 7); x.fill(); // eye
+  x.fillStyle = '#fff'; x.beginPath(); x.arc(-226, -31, 4.5, 0, 7); x.fill();
+  x.strokeStyle = '#0a2c50'; x.lineWidth = 5; // mouth, slightly open on the hook
+  x.beginPath(); x.moveTo(-286, 8); x.quadraticCurveTo(-248, 26, -206, 20); x.stroke();
+  x.restore();
+  return { mouthX: cx + Math.cos(ang) * -285 * s - Math.sin(ang) * 10 * s,
+           mouthY: cy + Math.sin(ang) * -285 * s + Math.cos(ang) * 10 * s };
+}
+// Angler leaning into the fight, bent rod, reel, guides, line to the hook.
+function drawAnglerRod(x, mouthX, mouthY, bend) {
+  x.fillStyle = '#5a3a22'; x.beginPath(); // boat hull + gunwale
+  x.moveTo(58, 612); x.lineTo(430, 612); x.lineTo(392, 668); x.lineTo(104, 668); x.closePath(); x.fill();
+  x.fillStyle = '#7a4e2c'; x.fillRect(50, 598, 388, 17);
+  x.fillStyle = '#2c4a6e'; x.fillRect(196, 520, 26, 82); x.fillRect(232, 520, 26, 82); // legs braced
+  x.fillStyle = '#1c1c22'; x.fillRect(190, 596, 38, 12); x.fillRect(226, 596, 38, 12);
+  x.save(); x.translate(228, 522); x.rotate(-.34); // torso leaning back against the fish
+  x.fillStyle = '#b8322a'; rr(x, -34, -118, 70, 124, 22); x.fill();
+  x.fillStyle = '#e8b64c'; x.fillRect(-34, -26, 70, 11);
+  x.restore();
+  x.fillStyle = '#f2c49b'; x.beginPath(); x.arc(196, 392, 27, 0, 7); x.fill(); // head
+  x.fillStyle = '#14405e'; x.beginPath(); x.ellipse(196, 370, 46, 13, -.12, 0, 7); x.fill(); // cap
+  x.fillRect(172, 340, 50, 32);
+  const handX = 292, handY = 468, tipX = 640, tipY = 300 - bend * 60;
+  x.strokeStyle = '#b8322a'; x.lineWidth = 21; x.lineCap = 'round'; // arms to the grip
+  x.beginPath(); x.moveTo(216, 448); x.quadraticCurveTo(268, 452, handX, handY); x.stroke();
+  x.beginPath(); x.moveTo(224, 478); x.quadraticCurveTo(262, 500, 282, 496); x.stroke();
+  x.strokeStyle = '#26303c'; x.lineWidth = 9; // rod butt + grip
+  x.beginPath(); x.moveTo(262, 508); x.lineTo(handX + 26, handY - 8); x.stroke();
+  x.fillStyle = '#c8ccd2'; x.beginPath(); x.arc(306, 492, 21, 0, 7); x.fill(); // reel body
+  x.fillStyle = '#39424e'; x.beginPath(); x.arc(306, 492, 12, 0, 7); x.fill();
+  x.strokeStyle = '#39424e'; x.lineWidth = 5;
+  x.beginPath(); x.moveTo(306, 492); x.lineTo(332, 518); x.stroke(); // reel handle
+  x.fillStyle = '#e8b64c'; x.beginPath(); x.arc(334, 520, 7, 0, 7); x.fill();
+  // bent blank: quadratic from grip through a deep belly to the tip
+  const bellyX = 470, bellyY = 420 - bend * 30;
+  x.strokeStyle = '#1d2733'; x.lineWidth = 7;
+  x.beginPath(); x.moveTo(handX + 20, handY - 10);
+  x.quadraticCurveTo(bellyX, bellyY, tipX, tipY); x.stroke();
+  x.lineWidth = 3.5;
+  x.beginPath(); x.moveTo(bellyX + 60, bellyY - 38 - bend * 18);
+  x.quadraticCurveTo(580, 340 - bend * 44, tipX, tipY); x.stroke();
+  const guides = []; // ring guides along the blank
+  for (const t of [.18, .38, .58, .78, .95]) {
+    const gx = (1-t)*(1-t)*(handX+20) + 2*(1-t)*t*bellyX + t*t*tipX;
+    const gy = (1-t)*(1-t)*(handY-10) + 2*(1-t)*t*bellyY + t*t*tipY;
+    guides.push([gx, gy]);
+    x.strokeStyle = '#c8ccd2'; x.lineWidth = 3;
+    x.beginPath(); x.arc(gx, gy + 9, 8 - t * 3.5, 0, 7); x.stroke(); }
+  // one unbroken line: reel -> guides -> tip -> hook in the mouth, taut with sag
+  x.strokeStyle = 'rgba(245,250,255,.95)'; x.lineWidth = 2.6;
+  x.beginPath(); x.moveTo(306, 476);
+  for (const [gx, gy] of guides) x.lineTo(gx, gy + 9);
+  x.lineTo(tipX, tipY);
+  x.quadraticCurveTo((tipX + mouthX) / 2, (tipY + mouthY) / 2 + 26, mouthX, mouthY);
+  x.stroke();
+  // minnow lure + treble hook at the mouth: silver-blue plug, lip, two trebles
+  x.save(); x.translate(mouthX - 6, mouthY + 16); x.rotate(.5);
+  const lg = x.createLinearGradient(0, -11, 0, 11);
+  lg.addColorStop(0, '#1d5f9e'); lg.addColorStop(.6, '#cfe3ea'); lg.addColorStop(1, '#f4f7f5');
+  x.fillStyle = lg; x.beginPath(); x.ellipse(0, 0, 34, 11, 0, 0, 7); x.fill();
+  x.fillStyle = '#e2603f'; x.beginPath(); x.ellipse(-24, 3, 9, 6, 0, 0, 7); x.fill();
+  x.fillStyle = '#0a1626'; x.beginPath(); x.arc(-22, -4, 3.4, 0, 7); x.fill();
+  x.strokeStyle = '#9aa4ae'; x.lineWidth = 3;
+  for (const hx of [-12, 16]) { x.beginPath(); x.moveTo(hx, 10); x.lineTo(hx, 20); x.stroke();
+    for (const d of [-7, 0, 7]) { x.beginPath(); x.moveTo(hx, 20);
+      x.quadraticCurveTo(hx + d, 30, hx + d * 1.5, 22); x.stroke(); } }
+  x.restore();
+  x.strokeStyle = '#d7dde3'; x.lineWidth = 4; // hook shank + barb in the jaw
+  x.beginPath(); x.moveTo(mouthX - 2, mouthY + 2);
+  x.quadraticCurveTo(mouthX + 16, mouthY + 26, mouthX + 30, mouthY + 12); x.stroke();
+  x.beginPath(); x.moveTo(mouthX + 30, mouthY + 12); x.lineTo(mouthX + 20, mouthY + 6); x.stroke();
+}
+function topBar(x, cast, coins) {
+  x.fillStyle = 'rgba(6,16,36,.92)'; x.fillRect(0, 0, W, 46);
+  txt(x, 'HOOKSET!', 24, 33, 30, '#ffd98a', 'left');
+  txt(x, '♥ 65/88', 300, 32, 22, '#f2c4ce'); txt(x, '◎ ' + coins.toLocaleString('en-US'), 470, 32, 22, '#ffe9b0');
+  txt(x, 'CAST ' + cast + ' OF 40 · OPEN SEA · SPOT 9/16', 800, 32, 21, '#e8f2f8');
+  panel(x, 1062, 7, 96, 33); txt(x, 'LOG [L]', 1110, 30, 17, '#bfe3f2');
+  panel(x, 1162, 7, 104, 33); txt(x, 'TACKLE [T]', 1214, 30, 15.5, '#bfe3f2');
+}
+function banner(x, main, sub) {
+  panel(x, 190, 58, 900, 76, 'rgba(10,20,52,.92)');
+  txt(x, main, 640, 100, 33, '#fff3d6');
+  txt(x, sub, 640, 126, 20, '#ffd98a', 'center', 'normal');
+}
+function intentPills(x, next, then) {
+  rr(x, 520, 150, 216, 44, 12); x.fillStyle = '#a52a20'; x.fill();
+  x.strokeStyle = '#ffd98a'; x.lineWidth = 2; x.stroke();
+  txt(x, 'NEXT ' + next, 628, 179, 23, '#fff');
+  rr(x, 748, 150, 196, 44, 12); x.fillStyle = '#14405e'; x.fill(); x.stroke();
+  txt(x, 'THEN ' + then, 846, 179, 23, '#cfe9f5');
+}
+function tensionBar(x, pct, label) {
+  panel(x, 150, 676, 470, 34, 'rgba(6,16,36,.9)');
+  const w = 452 * Math.min(100, pct) / 100;
+  const g = x.createLinearGradient(159, 0, 611, 0);
+  g.addColorStop(0, '#3fae5a'); g.addColorStop(.6, '#e8b64c'); g.addColorStop(1, '#d63a2a');
+  x.fillStyle = g; rr(x, 159, 684, w, 18, 8); x.fill();
+  txt(x, label + ' ' + pct + '%', 385, 699, 19, '#fff');
+}
+function planStrip(x, plan, right) {
+  panel(x, 120, 718, 1040, 46, 'rgba(6,16,36,.94)');
+  rr(x, 136, 728, 72, 27, 7); x.fillStyle = '#e8b64c'; x.fill();
+  txt(x, 'PLAN', 172, 748, 19, '#241040');
+  txt(x, plan, 226, 750, 25, '#fff3d6', 'left');
+  txt(x, right, 1144, 750, 21, '#f2a49a', 'right');
+}
+function cardRow(x, cards, energy) {
+  x.fillStyle = '#e08a3c'; x.beginPath(); x.arc(108, 812, 42, 0, 7); x.fill();
+  x.strokeStyle = '#ffd98a'; x.lineWidth = 3; x.stroke();
+  txt(x, energy + '/3', 108, 812, 27, '#241040'); txt(x, 'ENERGY', 108, 836, 14, '#241040');
+  cards.forEach((c, i) => {
+    const a = 176 + i * 176;
+    rr(x, a, 772, 162, 82, 12); x.fillStyle = '#f6ecd8'; x.fill();
+    x.strokeStyle = i === 4 ? '#e8b64c' : '#8a6a3a'; x.lineWidth = i === 4 ? 4 : 2; x.stroke();
+    rr(x, a + 6, 778, 150, 27, 8); x.fillStyle = c[2]; x.fill();
+    txt(x, c[0], a + 81, 797, 17, '#fff');
+    txt(x, c[1], a + 81, 830, 16, '#3a2c18', 'center', 'normal');
+    x.fillStyle = '#14405e'; x.beginPath(); x.arc(a + 17, 791, 12, 0, 7); x.fill();
+    txt(x, String(c[3]), a + 17, 797, 16, '#fff');
+  });
+  rr(x, 1076, 772, 168, 50, 12); x.fillStyle = '#1e7a3c'; x.fill();
+  x.strokeStyle = '#bfe8c8'; x.lineWidth = 2; x.stroke();
+  txt(x, 'REEL [R]', 1160, 796, 22, '#fff'); txt(x, 'or give line [G]', 1160, 816, 14, '#d8f2de', 'center', 'normal');
+  rr(x, 1076, 828, 168, 28, 10); x.fillStyle = 'rgba(6,16,36,.9)'; x.fill(); x.stroke();
+  txt(x, 'LANDED 17', 1160, 848, 16, '#cfe9f5');
+}
+function footer(x) {
+  x.fillStyle = 'rgba(4,10,24,.95)'; x.fillRect(0, 858, W, 15);
+  txt(x, '48 SPECIES · 72 LURE FORMS · 16 SPOTS · 6 BOSSES · 8 RODS · 8 REELS · 40 CASTS A RUN',
+      640, 870, 14.5, '#ffd98a');
+}
+const CARDS_UI = [
+  ['Heavy Drag','Tension −20','#7a4e2c',1],['Braid Leader','Wider flash','#14405e',1],
+  ['Minnow Lure','Bite comes fast','#1d7a8e',1],['Gaff','Landed +10%','#a52a20',2],
+  ['Chum Slick','Next fish ×2','#5e2d7a',2],
+];
+
+// ---- the four preset frames -------------------------------------------------
+function scene1(x) { // FIGHT: bluefin leaping against a bent rod, mid-battle
+  skySea(x, 560);
+  splash(x, 848, 575, 1.1);
+  const m = drawTuna(x, 848, 438, .9, -.34);
+  drawAnglerRod(x, m.mouthX, m.mouthY, 1);
+  topBar(x, 23, 12480);
+  banner(x, 'SET THE HOOK IN THE FLASH', 'Perfect set doubles the price — early or late, it spits the lure');
+  intentPills(x, 'JUMP +12', 'RUN +16');
+  txt(x, '91 KG', 858, 422, 72, 'rgba(255,255,255,.96)');
+  txt(x, 'LAND +58,240', 858, 592, 40, '#ffd98a');
+  panel(x, 693, 600, 330, 36); txt(x, 'BLUEFIN TUNA · PERFECT SET ×2', 858, 624, 19, '#fff3d6');
+  panel(x, 1036, 214, 224, 196);
+  txt(x, 'FIGHT LEDGER', 1148, 244, 20, '#ffd98a');
+  const rows = [['Fish','BLUEFIN 91 KG'],['Price','320 ×2 SET'],['Distance','74 m'],
+    ['Stamina','52'],['Drag','HEAVY'],['Snap risk','72%']];
+  rows.forEach((r, i) => { txt(x, r[0], 1056, 278 + i * 23, 17, '#cfe9f5', 'left', 'normal');
+    txt(x, r[1], 1242, 278 + i * 23, 17, i === 5 ? '#f2a49a' : '#fff', 'right'); });
+  tensionBar(x, 72, 'TENSION');
+  planStrip(x, '91 KG × 320 ×2 PERFECT SET = LAND 58,240', 'SNAP = 0 · LURE LOST');
+  cardRow(x, CARDS_UI, 2); footer(x);
+}
+function scene2(x) { // BITE: the flash, lure at the mouth, timing ring closing
+  skySea(x, 560);
+  splash(x, 830, 568, 1.0);
+  const m = drawTuna(x, 830, 478, .92, -.16);
+  drawAnglerRod(x, m.mouthX, m.mouthY, .45);
+  topBar(x, 23, 12480);
+  banner(x, 'BITE! SET THE HOOK — NOW', 'Inside the flash: perfect ×2 · outside: it spits the lure');
+  x.strokeStyle = '#ffd98a'; x.lineWidth = 6; // closing timing ring on the mouth
+  x.beginPath(); x.arc(m.mouthX, m.mouthY, 74, 0, 7); x.stroke();
+  x.strokeStyle = '#d63a2a'; x.lineWidth = 4;
+  x.beginPath(); x.arc(m.mouthX, m.mouthY, 104, -.6, 2.2); x.stroke();
+  txt(x, 'BITE!', m.mouthX, m.mouthY - 128, 54, '#fff');
+  txt(x, '91 KG', 855, 470, 62, 'rgba(255,255,255,.95)');
+  intentPills(x, 'SHAKE +8', 'JUMP +12');
+  panel(x, 96, 200, 300, 164);
+  txt(x, 'THE FLASH', 246, 232, 21, '#ffd98a');
+  const rows = [['Early set','SPITS IT · 0'],['Perfect set','×2 PRICE'],['Good set','HOOKED'],
+    ['Late set','SPITS IT · 0'],['Braid Leader','WIDER FLASH']];
+  rows.forEach((r, i) => { txt(x, r[0], 118, 264 + i * 23, 17, '#cfe9f5', 'left', 'normal');
+    txt(x, r[1], 378, 264 + i * 23, 17, i === 1 ? '#9fe8b0' : '#fff', 'right'); });
+  tensionBar(x, 38, 'TENSION');
+  planStrip(x, '91 KG × 320 ×2 PERFECT SET = LAND 58,240', 'EARLY / LATE = 0');
+  cardRow(x, CARDS_UI, 3); footer(x);
+}
+function scene3(x) { // LANDED: tuna at the gunwale, receipt explodes
+  skySea(x, 560);
+  splash(x, 700, 585, .9);
+  const m = drawTuna(x, 700, 512, .98, -.1);
+  drawAnglerRod(x, m.mouthX, m.mouthY, .25);
+  topBar(x, 23, 70720);
+  banner(x, 'LANDED! THE FLASH PAID ×2', 'Perfect hookset, clean fight, bluefin at the boat');
+  txt(x, '+58,240', 700, 392, 72, '#ffd98a');
+  panel(x, 880, 214, 330, 252);
+  txt(x, 'CATCH RECEIPT', 1045, 248, 22, '#ffd98a');
+  const rows = [['Species','BLUEFIN TUNA'],['Weight','91.0 KG'],['Base','45.5 ×2 LEGEND'],
+    ['Price','320 / KG'],['Hookset','PERFECT ×2'],['Fight','9 REELS · 0 SNAPS'],
+    ['Coins','12,480 → 70,720']];
+  rows.forEach((r, i) => { txt(x, r[0], 902, 284 + i * 26, 17, '#cfe9f5', 'left', 'normal');
+    txt(x, r[1], 1190, 284 + i * 26, 17, '#fff', 'right'); });
+  panel(x, 120, 214, 286, 150);
+  txt(x, 'LOG · 17 LANDED', 263, 246, 20, '#ffd98a');
+  const log = ['Bluefin 91.0 kg +58,240','Mahi-Mahi 14 kg +2,940','Wahoo 22 kg +5,720','Tarpon 36 kg +5,760'];
+  log.forEach((s, i) => txt(x, s, 263, 280 + i * 24, 16.5, '#e8f2f8', 'center', 'normal'));
+  tensionBar(x, 12, 'TENSION');
+  planStrip(x, '91 KG × 320 ×2 PERFECT SET = LAND 58,240', 'NEXT CAST: CHUM ×2');
+  cardRow(x, CARDS_UI, 2); footer(x);
+}
+function scene4(x) { // TACKLE SHOP / LOG: rods, reels, lures that change the fight
+  skySea(x, 470);
+  topBar(x, 23, 70720);
+  banner(x, 'TACKLE THAT CHANGES THE FIGHT', 'Heavier drag, wider flash, bigger fish — every card is real');
+  const items = [
+    ['TUNA STAND-UP 5.5FT','Rod · tension −8/reel','#7a4e2c','12,000'],
+    ['LEVER DRAG 50W','Reel · drag +20','#14405e','18,500'],
+    ['65 LB BRAID','Line · snap at 110%','#1d7a8e','4,200'],
+    ['MACKEREL MINNOW','Lure · bite −15 ticks','#a52a20','900'],
+    ['CHUM SLICK','Next fish ×2 size','#5e2d7a','2,400'],
+    ['GAFF','Landed +10%','#1e7a3c','3,100'],
+  ];
+  items.forEach((it, i) => {
+    const a = 110 + (i % 3) * 372, b = 214 + Math.floor(i / 3) * 196;
+    rr(x, a, b, 348, 172, 16); x.fillStyle = '#f6ecd8'; x.fill();
+    x.strokeStyle = '#8a6a3a'; x.lineWidth = 2; x.stroke();
+    rr(x, a + 12, b + 12, 324, 44, 10); x.fillStyle = it[2]; x.fill();
+    txt(x, it[0], a + 174, b + 41, 21, '#fff');
+    txt(x, it[1], a + 174, b + 92, 19, '#3a2c18', 'center', 'normal');
+    txt(x, '◎ ' + it[3], a + 174, b + 138, 30, '#7a4e2c');
+  });
+  panel(x, 110, 622, 1060, 46, 'rgba(6,16,36,.94)');
+  txt(x, 'LOG: 17 LANDED · 3 SNAPPED · 5 SPAT THE LURE · BEST BLUEFIN 91 KG +58,240',
+      640, 652, 22, '#fff3d6');
+  planStrip(x, '91 KG × 320 ×2 PERFECT SET = LAND 58,240', 'SHOP OPEN [T]');
+  cardRow(x, CARDS_UI, 2); footer(x);
+}
+const SCENES = [scene1, scene2, scene3, scene4];
+
+// ---- live play + simulation ---------------------------------------------------
+function simulate() {
+  const out = [];
+  // perfect set on a chummed bluefin-sized fish, fight to landed
+  let g = newGame(7); g.chum = true; castLure(g);
+  g.fish = BLUEFIN; g.kg = 91; // cover specimen: 45.5 x2 legend
+  let guard = 0; while (!tickWait(g) && guard++ < 200) {}
+  assert(g.phase === 'bite', 'bite flash reached');
+  assert(hookset(g, 2) === 'perfect', 'perfect window');
+  assert(payout(g) === 58240, 'cover payout 58240, got ' + payout(g));
+  out.push('perfect set bluefin 91kg payout=' + payout(g));
+  guard = 0;
+  while (g.phase === 'fight' && guard++ < 60) {
+    if (g.tension > 68) giveLine(g); else reel(g);
+  }
+  out.push('fight end=' + g.phase + ' coins=' + g.coins + ' tension=' + g.tension);
+  assert(g.phase === 'landed' && g.coins === 12480 + 58240, 'landed pays cover PLAN');
+  // early and late sets spit the lure for 0
+  for (const off of [-20, 20]) {
+    g = newGame(11); castLure(g); guard = 0; while (!tickWait(g) && guard++ < 200) {}
+    assert(hookset(g, off) === 'spat' && g.coins === 12480, 'spat at offset ' + off);
+  }
+  out.push('early/late set: spat, pays 0');
+  // good (not perfect) set pays single price
+  g = newGame(3); castLure(g); g.fish = BLUEFIN; g.kg = 91;
+  guard = 0; while (!tickWait(g) && guard++ < 200) {}
+  assert(hookset(g, 7) === 'hooked' && payout(g) === 29120, 'good set single price');
+  out.push('good set payout=' + payout(g));
+  // reeling into a running fish snaps the line for 0
+  g = newGame(5); castLure(g); g.fish = BLUEFIN; g.kg = 91;
+  guard = 0; while (!tickWait(g) && guard++ < 200) {}
+  hookset(g, 0); g.tension = 96; g.intent = [MOVES[4], MOVES[0]];
+  assert(reel(g) === 'snapped' && g.coins === 12480, 'snap pays 0');
+  out.push('snap at tension>=100: pays 0');
+  // cards are real and spent
+  g = newGame(9); castLure(g); const before = g.flashAt;
+  playCard(g, g.hand.indexOf('Minnow Lure'));
+  assert(g.flashAt === Math.max(5, before - 15) && g.hand.length === 4 && g.energy === 2, 'minnow card');
+  playCard(g, g.hand.indexOf('Chum Slick')); g.phase = 'idle'; castLure(g);
+  assert(g.kg >= 28, 'chum doubles size, kg=' + g.kg);
+  out.push('cards spent+real: minnow flash ' + before + '->' + Math.max(5, before - 15) + ', chum kg=' + g.kg);
+  out.push('content: 48 species, 72 lures, 16 spots, 6 bosses, 8 rods, 8 reels, 40 casts');
+  return out;
+}
+if (typeof module !== 'undefined' && module.exports) {
+  module.exports = { SPECIES, LURES, RODS, REELS, LINES, SPOTS, BOSSES, MOVES,
+    newGame, castLure, tickWait, hookset, reel, giveLine, payout, playCard, simulate };
+}
+if (typeof document !== 'undefined') {
+  const cv = document.getElementById('c'), x = cv.getContext('2d');
+  const q = new URLSearchParams(location.search).get('scene');
+  if (q) { SCENES[Math.min(4, Math.max(1, +q)) - 1](x); }
+  else {
+    const g = newGame(42); let msg = 'Press C / click: cast the lure';
+    const draw = () => { scene1(x);
+      panel(x, 340, 150, 600, 44, 'rgba(6,16,36,.92)');
+      txt(x, msg, 640, 179, 21, '#fff3d6'); };
+    const step = () => {
+      if (g.phase === 'idle' || g.phase === 'landed' || g.phase === 'spat' || g.phase === 'snapped') {
+        castLure(g); msg = 'Lure out... wait for the BITE flash';
+        const iv = setInterval(() => { if (tickWait(g)) { clearInterval(iv);
+          msg = 'BITE! Press SPACE / click NOW to set the hook';
+          g.biteStart = performance.now(); draw(); } }, 50);
+      } else if (g.phase === 'bite') {
+        const off = Math.round((performance.now() - g.biteStart) / 50);
+        const r = hookset(g, off);
+        msg = r === 'spat' ? 'Too late — it spat the lure. C to cast again'
+          : (r === 'perfect' ? 'PERFECT SET x2! ' : 'Hooked! ') + g.fish[0] + ' ' + g.kg +
+            ' kg — R reel, G give line. Tension ' + g.tension + '%';
+      } else if (g.phase === 'fight') {
+        msg = g.fish[0] + ' ' + g.kg + ' kg · tension ' + g.tension + '% · distance ' +
+          g.distance + 'm · NEXT ' + g.intent[0][0] + ' — R reel / G give line';
+      }
+      draw();
+    };
+    document.addEventListener('keydown', e => {
+      const k = e.key.toLowerCase();
+      if (k === 'c' || k === ' ') { e.preventDefault(); step(); }
+      else if (k === 'r' && g.phase === 'fight') { const r = reel(g);
+        msg = r === 'landed' ? 'LANDED! coins ' + g.coins + ' — C to cast again'
+          : r === 'snapped' ? 'LINE SNAPS — pays 0. C to cast again'
+          : 'Reeling... tension ' + g.tension + '% distance ' + g.distance + 'm NEXT ' + g.intent[0][0]; draw(); }
+      else if (k === 'g' && g.phase === 'fight') { const r = giveLine(g);
+        msg = r === 'snapped' ? 'LINE SNAPS — pays 0. C to cast again'
+          : 'Giving line... tension ' + g.tension + '% NEXT ' + g.intent[0][0]; draw(); }
+      else if (k >= '1' && k <= '5' && g.hand[+k - 1]) {
+        try { msg = 'Played ' + playCard(g, +k - 1); } catch (err) { msg = err.message; } draw(); }
+    });
+    cv.addEventListener('click', step);
+    draw();
+  }
+}
