@@ -20,8 +20,13 @@ base 45.5 kg × 2.0 LEGEND = 91 kg, price 320/kg, perfect set ×2,
 PLAN 91 × 320 ×2 = LAND 58,240, tension 72%, NEXT JUMP then RUN.
 
 Content is generated in code and asserted at load: 48 real species,
-72 lure forms (12 types × 6 colors), 16 spots, 6 bosses, 8 rods, 8 reels,
-6 lines, 40 casts a run.
+72 lure forms (12 types × 6 colors), 16 spots across all 9 habitats
+(open sea, reef, coast, river, deep, lake, estuary, flats, pond — the union
+of the spot pools is asserted to reach 48/48 species), 6 bosses, 8 rods,
+8 reels, 6 lines, 40 casts a run. The live HUD reads every number from
+game state — coins, cast, spot, fish, distance, stamina, tension, intent,
+energy, landed count; only the frozen `?scene=1..4` preset frames show the
+cover numbers.
 
 ## Play it
 
