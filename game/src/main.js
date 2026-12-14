@@ -359,6 +359,38 @@ function skySea(x, horizon) {
   for (let i = 0; i < 20; i++) { const fx = i < 10 ? (i * 37) % 210 : 1080 + (i * 41) % 190;
     const fy = horizon + 44 + (i * 61) % 150;
     x.beginPath(); x.arc(fx, fy, 2 + (i % 3), 0, 7); x.fill(); }
+  // visible brushwork: broken horizontal strokes in sky and sea (deterministic)
+  const rnd = i => { const v = Math.sin(i * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); };
+  x.lineCap = 'round';
+  for (let i = 0; i < 130; i++) {
+    const inSky = i < 62, bx = rnd(i) * 1240, by = inSky ? 56 + rnd(i + 500) * (horizon - 90)
+      : horizon + 14 + rnd(i + 500) * 270;
+    const len = 34 + rnd(i + 900) * 96;
+    x.strokeStyle = inSky ? 'rgba(255,190,150,' + (.05 + rnd(i + 7) * .09) + ')'
+      : 'rgba(170,235,245,' + (.05 + rnd(i + 7) * .10) + ')';
+    x.lineWidth = 3 + rnd(i + 13) * 7;
+    x.beginPath(); x.moveTo(bx, by);
+    x.quadraticCurveTo(bx + len / 2, by - 3 + rnd(i + 21) * 6, bx + len, by); x.stroke();
+  }
+  for (let i = 0; i < 60; i++) { // darker impasto flecks for depth
+    const bx = rnd(i + 2000) * 1260, by = 60 + rnd(i + 2500) * 760;
+    x.strokeStyle = 'rgba(16,8,44,' + (.05 + rnd(i + 3) * .08) + ')';
+    x.lineWidth = 2.5 + rnd(i + 31) * 5;
+    x.beginPath(); x.moveTo(bx, by); x.lineTo(bx + 22 + rnd(i + 41) * 52, by - 2); x.stroke();
+  }
+}
+// Painterly finish over the whole frame: canvas grain + soft vignette.
+// Deterministic hash placement so every render is byte-identical.
+function paintFinish(x) {
+  const rnd = i => { const v = Math.sin(i * 269.5 + 183.3) * 28001.8384; return v - Math.floor(v); };
+  for (let i = 0; i < 1100; i++) {
+    x.fillStyle = i % 2 ? 'rgba(255,246,224,' + (.03 + rnd(i) * .06) + ')'
+      : 'rgba(10,6,32,' + (.03 + rnd(i) * .06) + ')';
+    x.fillRect(rnd(i + 4000) * W, rnd(i + 6000) * 852, 1.7, 1.7);
+  }
+  const vg = x.createRadialGradient(640, 420, 380, 640, 440, 900);
+  vg.addColorStop(0, 'rgba(12,6,36,0)'); vg.addColorStop(1, 'rgba(12,6,36,.30)');
+  x.fillStyle = vg; x.fillRect(0, 0, W, 854);
 }
 function splash(x, cx, cy, s) {
   x.fillStyle = 'rgba(230,250,255,.92)';
@@ -403,6 +435,15 @@ function drawTuna(x, cx, cy, s, ang) {
     x.beginPath(); x.arc(sx, sy, 18, .25, 2.55); x.stroke(); }
   x.fillStyle = 'rgba(255,255,255,.20)'; // wet highlight along the flank
   x.beginPath(); x.ellipse(-40, -58, 190, 17, -.05, 0, 7); x.fill();
+  x.lineCap = 'round'; // broken brush strokes following the body curve
+  for (let i = 0; i < 34; i++) {
+    const bx = -250 + (i * 67) % 480, by = -78 + (i * 37) % 150;
+    x.strokeStyle = by < -18 ? 'rgba(120,205,235,' + (.10 + (i % 4) * .05) + ')'
+      : 'rgba(255,255,250,' + (.12 + (i % 4) * .05) + ')';
+    x.lineWidth = 3 + (i % 3) * 2.4;
+    x.beginPath(); x.moveTo(bx, by);
+    x.quadraticCurveTo(bx + 30, by - 5, bx + 62, by + 2); x.stroke();
+  }
   x.restore();
   x.strokeStyle = 'rgba(10,40,80,.55)'; x.lineWidth = 2;
   x.beginPath(); x.moveTo(-285, 6); x.quadraticCurveTo(-235, -78, -90, -94);
@@ -557,8 +598,9 @@ function intentPills(x, next, then) {
   txt(x, 'THEN ' + then, 846, 179, 23, '#cfe9f5');
 }
 function tensionBar(x, pct, label) { // drag needle over green/yellow/red zones
-  panel(x, 150, 666, 470, 48, 'rgba(6,16,36,.92)');
-  const x0 = 168, x1 = 602, y = 686;
+  panel(x, 150, 664, 470, 50, 'rgba(6,16,36,.94)');
+  const x0 = 306, x1 = 602, y = 690;
+  txt(x, label + ' ' + pct + '%', 168, 697, 17, '#ffffff', 'left');
   const zones = [[0, 55, '#2f9e4f'], [55, 80, '#e8b64c'], [80, 100, '#d63a2a']];
   for (const [a, b, c] of zones) { x.fillStyle = c;
     rr(x, x0 + (x1 - x0) * a / 100, y - 7, (x1 - x0) * (b - a) / 100, 14, 6); x.fill(); }
@@ -567,14 +609,13 @@ function tensionBar(x, pct, label) { // drag needle over green/yellow/red zones
     x.beginPath(); x.moveTo(tx, y - 10); x.lineTo(tx, y + 10); x.stroke(); }
   const nx = x0 + (x1 - x0) * Math.min(100, pct) / 100; // the needle
   x.fillStyle = '#fff'; x.strokeStyle = '#241040'; x.lineWidth = 2;
-  x.beginPath(); x.moveTo(nx, y - 20); x.lineTo(nx - 9, y - 34); x.lineTo(nx + 9, y - 34);
+  x.beginPath(); x.moveTo(nx, y - 9); x.lineTo(nx - 8, y - 21); x.lineTo(nx + 8, y - 21);
   x.closePath(); x.fill(); x.stroke();
-  x.beginPath(); x.moveTo(nx, y - 20); x.lineTo(nx, y + 12); x.stroke();
+  x.beginPath(); x.moveTo(nx, y - 9); x.lineTo(nx, y + 10); x.stroke();
   x.fillStyle = '#241040'; x.beginPath(); x.arc(nx, y, 4.5, 0, 7); x.fill();
-  txt(x, label + ' ' + pct + '%', 385, 681, 16, '#fff');
-  txt(x, 'SAFE', x0 + (x1 - x0) * .27, y + 24, 11, '#9fe8b0');
-  txt(x, 'DRAG!', x0 + (x1 - x0) * .675, y + 24, 11, '#ffd98a');
-  txt(x, 'SNAP', x0 + (x1 - x0) * .90, y + 24, 11, '#f2a49a');
+  txt(x, 'SAFE', x0 + (x1 - x0) * .27, y + 20, 10.5, '#9fe8b0');
+  txt(x, 'DRAG!', x0 + (x1 - x0) * .675, y + 20, 10.5, '#ffd98a');
+  txt(x, 'SNAP', x0 + (x1 - x0) * .90, y + 20, 10.5, '#f2a49a');
 }
 function planStrip(x, plan, right) {
   panel(x, 120, 718, 1040, 46, 'rgba(6,16,36,.94)');
@@ -661,9 +702,10 @@ function cardRow(x, cards, energy, landed) {
   txt(x, 'LANDED ' + (landed === undefined ? 17 : landed), 1160, 848, 16, '#cfe9f5');
 }
 function footer(x) {
-  x.fillStyle = 'rgba(4,10,24,.95)'; x.fillRect(0, 856, W, 17);
+  x.fillStyle = 'rgba(4,10,24,.97)'; x.fillRect(0, 854, W, 19);
+  x.fillStyle = 'rgba(232,182,76,.55)'; x.fillRect(0, 854, W, 1.6);
   txt(x, '48 SPECIES · 72 LURE FORMS · 16 SPOTS · 9 HABITATS · 6 BOSSES · 8 RODS · 8 REELS · 6 LINES · 5 FIGHT MOVES · 40 CASTS',
-      640, 870, 16, '#ffd98a');
+      640, 868.5, 14.5, '#ffd98a');
 }
 const CARDS_UI = [
   ['Heavy Drag','Tension −20','#7a4e2c',1],['Braid Leader','Wider flash','#14405e',1],
@@ -697,11 +739,11 @@ function interlock(x, mouthX, mouthY, perfect) {
   // Visible system chain: 1 hookset -> 2 drag needle -> 3 tackle cards -> 4 price.
   const chips = [
     [452, 492, 176, perfect ? '1 · PERFECT SET' : '1 · HOOKSET'],
-    [548, 636, 168, '2 · DRAG NEEDLE'],
+    [548, 626, 168, '2 · DRAG NEEDLE'],
     [540, 756, 200, '3 · TACKLE CARDS'],
     [956, 676, 150, perfect ? '4 · PRICE ×2' : '4 · PRICE'],
   ];
-  const pts = [[mouthX, mouthY], [480, 692], [640, 772], [1031, 718]];
+  const pts = [[mouthX, mouthY], [519, 690], [640, 772], [1031, 718]];
   x.save(); x.strokeStyle = 'rgba(255,217,138,.95)'; x.lineWidth = 3;
   x.setLineDash([9, 7]); x.shadowColor = 'rgba(255,180,60,.9)'; x.shadowBlur = 7;
   x.beginPath(); x.moveTo(chips[0][0] + chips[0][2] / 2, chips[0][1] + 15);
@@ -734,7 +776,9 @@ function scene1(x, a, g) { // FIGHT: bluefin leaping against a bent rod, mid-bat
   intentPills(x, h.next, h.then);
   codexStrip(x);
   txt(x, h.kgLabel, 858, 422, 72, 'rgba(255,255,255,.96)');
-  txt(x, h.landLabel, 858, 592, 40, '#ffd98a');
+  rr(x, 690, 546, 336, 50, 16); x.fillStyle = 'rgba(6,16,36,.92)'; x.fill();
+  x.strokeStyle = '#ffd98a'; x.lineWidth = 2.4; x.stroke();
+  txt(x, h.landLabel, 858, 583, 38, '#ffd98a');
   panel(x, 693, 600, 330, 36); txt(x, h.fishLabel, 858, 624, 19, '#fff3d6');
   panel(x, 1036, 214, 224, 196);
   txt(x, 'FIGHT LEDGER', 1148, 244, 20, '#ffd98a');
@@ -746,7 +790,7 @@ function scene1(x, a, g) { // FIGHT: bluefin leaping against a bent rod, mid-bat
   planStrip(x, h.plan, 'SNAP = 0 · LURE LOST');
   cardRow(x, handCards(g), h.energy, h.landed);
   interlock(x, m.mouthX, m.mouthY, !g || g.perfect);
-  footer(x);
+  paintFinish(x); footer(x);
 }
 function scene2(x) { // BITE: the flash, lure at the mouth, timing ring closing
   skySea(x, 560);
@@ -770,7 +814,7 @@ function scene2(x) { // BITE: the flash, lure at the mouth, timing ring closing
     txt(x, r[1], 378, 264 + i * 23, 17, i === 1 ? '#9fe8b0' : '#fff', 'right'); });
   tensionBar(x, 38, 'TENSION');
   planStrip(x, '91 KG × 320 ×2 PERFECT SET = LAND 58,240', 'EARLY / LATE = 0');
-  cardRow(x, CARDS_UI, 3); footer(x);
+  cardRow(x, CARDS_UI, 3); paintFinish(x); footer(x);
 }
 function scene3(x) { // LANDED: tuna at the gunwale, receipt explodes
   skySea(x, 560);
@@ -793,7 +837,7 @@ function scene3(x) { // LANDED: tuna at the gunwale, receipt explodes
   log.forEach((s, i) => txt(x, s, 263, 280 + i * 24, 16.5, '#e8f2f8', 'center', 'normal'));
   tensionBar(x, 12, 'TENSION');
   planStrip(x, '91 KG × 320 ×2 PERFECT SET = LAND 58,240', 'NEXT CAST: CHUM ×2');
-  cardRow(x, CARDS_UI, 2); footer(x);
+  cardRow(x, CARDS_UI, 2); paintFinish(x); footer(x);
 }
 function scene4(x, g) { // TACKLE SHOP: press T, buy with coins, stats change
   const h = hud(g);
@@ -828,7 +872,7 @@ function scene4(x, g) { // TACKLE SHOP: press T, buy with coins, stats change
       : 'LOG: 17 LANDED · 3 SNAPPED · 5 SPAT · BEST 91 KG +58,240 · [B] BOSS FIGHT · [M] MOVE SPOT',
       640, 652, 20, '#fff3d6');
   planStrip(x, h.plan, 'BUY: KEYS 1–6 / CLICK');
-  cardRow(x, handCards(g), h.energy, h.landed); footer(x);
+  cardRow(x, handCards(g), h.energy, h.landed); paintFinish(x); footer(x);
 }
 const SCENES = [scene1, scene2, scene3, scene4];
 
