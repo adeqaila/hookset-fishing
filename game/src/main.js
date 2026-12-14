@@ -3,11 +3,12 @@
    The whole game is the strike: cast a lure, wait, the BITE flashes, and you
    set the hook inside the flash. Early or late and the fish spits the lure;
    a PERFECT set drives the barb home and doubles the price. Then the fight:
-   the fish runs, jumps and dives (NEXT / THEN intent), you REEL or GIVE LINE
-   against a live tension gauge — 100% and the line snaps for 0.
-   Cover specimen, straight from the species table below: Atlantic Bluefin
-   Tuna, OPEN SEA, base 45.5 kg, price 320/kg; the cover fish is a x2.0 LEGEND
-   specimen = 91.0 kg on a perfect set, PLAN 91 x 320 x2 = LAND 58,240. */
+   the fish runs, jumps and dives (NEXT / THEN intent), you REEL or EASE OFF
+   against a live tension needle — 100% and the line snaps for 0.
+   Frames: 1 strike scene, 2 clean shop / fish-log tabs, 3 spots map,
+   4 boss strike. Cover specimen, straight from the species table below:
+   Atlantic Bluefin Tuna, OPEN SEA, base 45.5 kg, price 320/kg; the strike
+   fish is a x2.0 LEGEND specimen = 91.0 kg, perfect set x2, land 58,240. */
 
 // ---- honest content tables (asserted at load) ----------------------------
 // [name, habitat, base kg, price per kg] — 48 real species.
@@ -86,7 +87,8 @@ function newGame(seed) {
     intent: [MOVES[0], MOVES[1]], biteTick: 0, flashAt: 0, log: [],
     hand: ['Heavy Drag','Braid Leader','Minnow Lure','Gaff','Chum Slick'],
     wideWindow: false, gaffBonus: false, chum: false, landed: 0, snapped: 0, spat: 0,
-    owned: {}, snapAt: 100, rodRelief: 0, dragBonus: 0, lureFast: false, shopOpen: false,
+    owned: {}, snapAt: 100, rodRelief: 0, dragBonus: 0, lureFast: false,
+    shopOpen: false, tab: 'log', view: 'fight',
     spot: 8, boss: false, bossName: null, bestKg: 0, bestPay: 0,
     anim: { t: 0, fishY: 0, fishAng: 0, splash: 1, rodShake: 0, flashOn: true } };
 }
@@ -241,6 +243,8 @@ function animTick(g, dt) {
 function hud(g) {
   if (!g) return { cast: 23, coins: 12480, spotLabel: 'OPEN SEA · SPOT 9/16',
     kgLabel: '91 KG', landLabel: 'LAND +58,240', fishLabel: 'BLUEFIN TUNA · PERFECT SET ×2',
+    fishName: 'Atlantic Bluefin Tuna', fishDetail: '91 kg · 320/kg · perfect set ×2',
+    landValue: 58240, dist: 74, stamina: 52,
     next: 'JUMP +12', then: 'RUN +16', tension: 72, energy: 2, landed: 17,
     plan: '91 KG × 320 ×2 PERFECT SET = LAND 58,240',
     rows: [['Fish','BLUEFIN 91 KG'],['Price','320 ×2 SET'],['Distance','74 m'],
@@ -253,6 +257,11 @@ function hud(g) {
     landLabel: 'LAND +' + pay.toLocaleString('en-US'),
     fishLabel: fish ? fish[0].toUpperCase() + (g.perfect ? ' · PERFECT SET ×2' : ' · ' + g.phase.toUpperCase())
                     : 'CAST A LURE · WAIT FOR THE FLASH',
+    fishName: fish ? fish[0] : 'No fish yet',
+    fishDetail: fish ? g.kg + ' kg · ' + fish[3] + '/kg' +
+      (g.perfect ? ' · perfect set ×2' : ' · ' + g.phase) : 'cast a lure, wait for the flash',
+    landValue: pay, dist: Math.max(0, Math.round(g.distance)),
+    stamina: Math.max(0, Math.round(g.stamina)),
     next: g.intent[0][0] + ' +' + g.intent[0][1],
     then: g.intent[1][0] + ' +' + g.intent[1][1],
     tension: Math.round(g.tension), energy: g.energy, landed: g.landed,
@@ -278,9 +287,11 @@ function rr(x, a, b, w, h, r) { x.beginPath(); x.moveTo(a + r, b);
   x.arcTo(a, b + h, a, b, r); x.arcTo(a, b, a + w, b, r); x.closePath(); }
 function txt(x, s, a, b, size, color, align, weight) {
   x.fillStyle = color; x.textAlign = align || 'center';
-  x.font = (weight || 'bold') + ' ' + size + 'px Georgia, serif'; x.fillText(s, a, b); }
-function panel(x, a, b, w, h, fill) { rr(x, a, b, w, h, 14); x.fillStyle = fill || 'rgba(8,24,48,.88)'; x.fill();
-  x.strokeStyle = '#e8b64c'; x.lineWidth = 2; x.stroke(); }
+  x.font = (weight || 'bold') + ' ' + size + 'px Arial, Helvetica, sans-serif';
+  x.fillText(s, a, b); }
+function panel(x, a, b, w, h, fill) { rr(x, a, b, w, h, 12);
+  x.fillStyle = fill || 'rgba(9,25,44,.94)'; x.fill();
+  x.strokeStyle = 'rgba(84,130,170,.55)'; x.lineWidth = 1.6; x.stroke(); }
 
 function skySea(x, horizon) {
   const g = x.createLinearGradient(0, 0, 0, horizon);
@@ -559,7 +570,7 @@ function drawAnglerRod(x, mouthX, mouthY, bend, dy) {
   x.beginPath(); x.moveTo(306, 476);
   for (const [gx, gy] of guides) x.lineTo(gx, gy + 9);
   x.lineTo(tipX, tipY);
-  x.quadraticCurveTo((tipX + mouthX) / 2, (tipY + mouthY) / 2 + 26, mouthX, mouthY);
+  x.quadraticCurveTo((tipX + mouthX) / 2, (tipY + mouthY) / 2 + 5, mouthX, mouthY); // taut
   x.stroke();
   // minnow lure + treble hook at the mouth: silver-blue plug, lip, two trebles
   x.save(); x.translate(mouthX - 6, mouthY + 16); x.rotate(.5);
@@ -579,53 +590,160 @@ function drawAnglerRod(x, mouthX, mouthY, bend, dy) {
   x.beginPath(); x.moveTo(mouthX + 30, mouthY + 12); x.lineTo(mouthX + 20, mouthY + 6); x.stroke();
   x.restore();
 }
-function topBar(x, cast, coins, spotLabel) {
-  x.fillStyle = 'rgba(6,16,36,.92)'; x.fillRect(0, 0, W, 46);
-  txt(x, 'HOOKSET!', 24, 33, 30, '#ffd98a', 'left');
-  txt(x, '♥ 65/88', 300, 32, 22, '#f2c4ce'); txt(x, '◎ ' + coins.toLocaleString('en-US'), 470, 32, 22, '#ffe9b0');
-  txt(x, 'CAST ' + cast + ' OF 40 · ' + (spotLabel || 'OPEN SEA · SPOT 9/16'), 800, 32, 21, '#e8f2f8');
-  panel(x, 1062, 7, 96, 33); txt(x, 'LOG [L]', 1110, 30, 17, '#bfe3f2');
-  panel(x, 1162, 7, 104, 33); txt(x, 'TACKLE [T]', 1214, 30, 15.5, '#bfe3f2');
+const TAB_DEFS = [['gear', 'Gear'], ['spots', 'Spots'], ['log', 'Fish log']];
+const TAB_X = [216, 356, 496], TAB_W = 128;
+function header(x, o) { // clean top bar; tabs only on shop / spots screens
+  x.fillStyle = '#071426'; x.fillRect(0, 0, W, 64);
+  x.fillStyle = 'rgba(84,130,170,.5)'; x.fillRect(0, 64, W, 1.6);
+  txt(x, 'HOOKSET!', 24, 42, 27, '#ffd98a', 'left');
+  if (o.tabs) TAB_DEFS.forEach((t, i) => {
+    const on = o.active === t[0];
+    rr(x, TAB_X[i], 14, TAB_W, 36, 10);
+    x.fillStyle = on ? '#e8b64c' : '#102a44'; x.fill();
+    x.strokeStyle = on ? '#ffd98a' : 'rgba(84,130,170,.6)'; x.lineWidth = 1.6; x.stroke();
+    txt(x, t[1], TAB_X[i] + TAB_W / 2, 38, 18, on ? '#241040' : '#cfe9f5');
+  });
+  else txt(x, o.spotLabel, 640, 40, 18, '#cfe9f5');
+  txt(x, '◎ ' + o.coins.toLocaleString('en-US'), 1256, 30, 20, '#ffe9b0', 'right');
+  txt(x, 'Cast ' + o.cast + ' of 40' + (o.tabs ? ' · ' + o.spotLabel : ''),
+      1256, 53, 14, '#9fc3d8', 'right', 'normal');
 }
-function banner(x, main, sub) {
-  panel(x, 230, 54, 820, 68, 'rgba(10,20,52,.92)');
-  txt(x, main, 640, 92, 32, '#fff3d6');
-  txt(x, sub, 640, 116, 19, '#ffd98a', 'center', 'normal');
+function uiBg(x) { // quiet dark backdrop for shop / log / spots screens
+  const g = x.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0, '#081a30'); g.addColorStop(.6, '#0a2340'); g.addColorStop(1, '#061222');
+  x.fillStyle = g; x.fillRect(0, 0, W, H);
+  x.strokeStyle = 'rgba(90,150,200,.10)'; x.lineWidth = 2;
+  for (let i = 0; i < 6; i++) { x.beginPath();
+    x.ellipse(1120, 760, 180 + i * 90, 70 + i * 34, -.25, 0, 7); x.stroke(); }
+  x.fillStyle = 'rgba(160,210,240,.16)';
+  for (let i = 0; i < 40; i++) x.fillRect((i * 173) % 1260, 84 + (i * 97) % 660, 2, 2);
 }
-function intentPills(x, next, then) {
-  rr(x, 520, 130, 216, 42, 12); x.fillStyle = '#a52a20'; x.fill();
-  x.strokeStyle = '#ffd98a'; x.lineWidth = 2; x.stroke();
-  txt(x, 'NEXT ' + next, 628, 158, 23, '#fff');
-  rr(x, 748, 130, 196, 42, 12); x.fillStyle = '#14405e'; x.fill(); x.stroke();
-  txt(x, 'THEN ' + then, 846, 158, 23, '#cfe9f5');
+function strikeTag(x, title, sub, accent) { // small label, never a banner
+  panel(x, 24, 80, 356, 66);
+  x.fillStyle = accent || '#e8b64c'; x.fillRect(24, 80, 6, 66);
+  txt(x, title, 48, 109, 22, '#fff3d6', 'left');
+  txt(x, sub, 48, 133, 15, '#9fc3d8', 'left', 'normal');
 }
-function tensionBar(x, pct, label) { // drag needle over green/yellow/red zones
-  panel(x, 455, 596, 470, 48, 'rgba(6,16,36,.94)');
-  const x0 = 592, x1 = 908, y = 620;
-  txt(x, label + ' ' + pct + '%', 473, 627, 17, '#ffffff', 'left');
-  const zones = [[0, 55, '#2f9e4f'], [55, 80, '#e8b64c'], [80, 100, '#d63a2a']];
-  for (const [a, b, c] of zones) { x.fillStyle = c;
-    rr(x, x0 + (x1 - x0) * a / 100, y - 7, (x1 - x0) * (b - a) / 100, 14, 6); x.fill(); }
-  x.strokeStyle = 'rgba(255,255,255,.85)'; x.lineWidth = 1.6; // zone ticks
-  for (const t of [0, 25, 55, 80, 100]) { const tx = x0 + (x1 - x0) * t / 100;
-    x.beginPath(); x.moveTo(tx, y - 10); x.lineTo(tx, y + 10); x.stroke(); }
-  const nx = x0 + (x1 - x0) * Math.min(100, pct) / 100; // the needle
+function tensionNeedle(x, a, b, w, pct) { // needle over SAFE / DRAG / SNAP zones
+  txt(x, 'TENSION', a, b, 15, '#9fc3d8', 'left');
+  txt(x, pct + '%', a + w, b, 17, pct >= 80 ? '#f2a49a' : '#fff3d6', 'right');
+  const y = b + 12, zones = [[0, 55, '#2f9e4f'], [55, 80, '#e8b64c'], [80, 100, '#d63a2a']];
+  for (const [lo, hi, c] of zones) { x.fillStyle = c;
+    rr(x, a + w * lo / 100, y, w * (hi - lo) / 100, 13, 6); x.fill(); }
+  x.strokeStyle = 'rgba(255,255,255,.8)'; x.lineWidth = 1.4;
+  for (const t of [0, 25, 55, 80, 100]) { const tx = a + w * t / 100;
+    x.beginPath(); x.moveTo(tx, y - 3); x.lineTo(tx, y + 16); x.stroke(); }
+  const nx = a + w * Math.min(100, pct) / 100;
   x.fillStyle = '#fff'; x.strokeStyle = '#241040'; x.lineWidth = 2;
-  x.beginPath(); x.moveTo(nx, y - 9); x.lineTo(nx - 8, y - 21); x.lineTo(nx + 8, y - 21);
+  x.beginPath(); x.moveTo(nx, y - 2); x.lineTo(nx - 8, y - 15); x.lineTo(nx + 8, y - 15);
   x.closePath(); x.fill(); x.stroke();
-  x.beginPath(); x.moveTo(nx, y - 9); x.lineTo(nx, y + 10); x.stroke();
-  x.fillStyle = '#241040'; x.beginPath(); x.arc(nx, y, 4.5, 0, 7); x.fill();
-  txt(x, 'SAFE', x0 + (x1 - x0) * .27, y + 20, 10.5, '#9fe8b0');
-  txt(x, 'DRAG!', x0 + (x1 - x0) * .675, y + 20, 10.5, '#ffd98a');
-  txt(x, 'SNAP', x0 + (x1 - x0) * .90, y + 20, 10.5, '#f2a49a');
+  x.beginPath(); x.moveTo(nx, y - 2); x.lineTo(nx, y + 16); x.stroke();
+  txt(x, 'SAFE', a + w * .27, y + 31, 11, '#9fe8b0');
+  txt(x, 'DRAG', a + w * .675, y + 31, 11, '#ffd98a');
+  txt(x, 'SNAP', a + w * .90, y + 31, 11, '#f2a49a');
 }
-function planStrip(x, plan, right) {
-  panel(x, 120, 652, 1040, 42, 'rgba(6,16,36,.94)');
-  rr(x, 136, 660, 72, 27, 7); x.fillStyle = '#e8b64c'; x.fill();
-  txt(x, 'PLAN', 172, 679, 19, '#241040');
-  txt(x, plan, 226, 681, 25, '#fff3d6', 'left');
-  txt(x, right, 1144, 681, 21, '#f2a49a', 'right');
+function strikeControls(x, h, o) { // one quiet bar: fish · intent+needle · reel/ease
+  o = o || {};
+  panel(x, 24, 672, 1232, 100);
+  txt(x, h.fishName, 48, 706, 23, '#ffffff', 'left');
+  txt(x, h.fishDetail, 48, 731, 16, '#cfe9f5', 'left', 'normal');
+  txt(x, 'Land value ' + h.landValue.toLocaleString('en-US') + ' · ' + h.dist +
+      ' m out · stamina ' + h.stamina, 48, 756, 16, '#ffd98a', 'left');
+  x.fillStyle = 'rgba(84,130,170,.45)'; x.fillRect(432, 688, 1.6, 68);
+  x.fillRect(900, 688, 1.6, 68);
+  rr(x, 456, 686, 204, 30, 9); x.fillStyle = '#a52a20'; x.fill();
+  txt(x, 'NEXT ' + h.next, 558, 707, 16, '#ffffff');
+  rr(x, 672, 686, 204, 30, 9); x.fillStyle = '#14405e'; x.fill();
+  x.strokeStyle = 'rgba(84,130,170,.7)'; x.lineWidth = 1.4; x.stroke();
+  txt(x, 'THEN ' + h.then, 774, 707, 16, '#cfe9f5');
+  tensionNeedle(x, 456, 736, 420, h.tension);
+  const btn = (a, label, fill, fg, hot) => {
+    rr(x, a, 688, 152, 46, 11); x.fillStyle = fill; x.fill();
+    x.strokeStyle = hot ? '#ffd98a' : 'rgba(160,210,240,.55)';
+    x.lineWidth = hot ? 3 : 1.6; x.stroke();
+    txt(x, label, a + 76, 718, 19, fg);
+  };
+  btn(924, 'REEL  [R]', o.easeHot ? '#102a44' : '#1e7a3c', '#ffffff', !o.easeHot);
+  btn(1088, 'EASE OFF  [G]', o.easeHot ? '#b96a1e' : '#102a44', '#ffffff', !!o.easeHot);
+  txt(x, o.hint || ('Snap at ' + (o.snap || 100) + '% · pays 0'), 1082, 758, 15,
+      o.easeHot ? '#ffd98a' : '#9fc3d8');
 }
+function fishArt(x, cx, cy, s, color, accent, bill) { // big readable card fish
+  x.save(); x.translate(cx, cy); x.scale(s, s);
+  const g = x.createLinearGradient(0, -42, 0, 42);
+  g.addColorStop(0, color); g.addColorStop(.62, accent); g.addColorStop(1, '#eef3ee');
+  x.fillStyle = g; x.beginPath();
+  x.moveTo(-112, 2); x.quadraticCurveTo(-70, -40, 8, -42);
+  x.quadraticCurveTo(66, -40, 88, -10); x.quadraticCurveTo(94, 0, 88, 12);
+  x.quadraticCurveTo(62, 40, 4, 42); x.quadraticCurveTo(-72, 40, -112, 2);
+  x.closePath(); x.fill();
+  x.fillStyle = color; // forked tail + dorsal + pectoral
+  x.beginPath(); x.moveTo(84, -8); x.quadraticCurveTo(116, -38, 124, -42);
+  x.quadraticCurveTo(112, -12, 104, 0); x.quadraticCurveTo(114, 14, 122, 42);
+  x.quadraticCurveTo(112, 34, 84, 10); x.closePath(); x.fill();
+  x.beginPath(); x.moveTo(-16, -40); x.quadraticCurveTo(8, -66, 34, -38);
+  x.quadraticCurveTo(8, -32, -16, -40); x.fill();
+  x.globalAlpha = .85;
+  x.beginPath(); x.moveTo(-44, 22); x.quadraticCurveTo(-16, 52, 14, 54);
+  x.quadraticCurveTo(-22, 34, -34, 16); x.closePath(); x.fill();
+  x.globalAlpha = 1;
+  x.strokeStyle = 'rgba(255,255,255,.4)'; x.lineWidth = 3;
+  for (let i = 0; i < 4; i++) { x.beginPath();
+    x.arc(-38 + i * 34, -6, 24, .5, 2.3); x.stroke(); }
+  x.strokeStyle = 'rgba(8,30,54,.55)'; x.lineWidth = 3.4; // gill + mouth
+  x.beginPath(); x.moveTo(-66, -30); x.quadraticCurveTo(-48, 0, -64, 32); x.stroke();
+  x.beginPath(); x.moveTo(-112, 3); x.quadraticCurveTo(-92, 14, -72, 11); x.stroke();
+  if (bill) { x.fillStyle = '#2a3a4e'; x.beginPath();
+    x.moveTo(-108, -4); x.lineTo(-152, 8); x.lineTo(-106, 10); x.closePath(); x.fill(); }
+  x.fillStyle = '#0a1626'; x.beginPath(); x.arc(-84, -12, 6, 0, 7); x.fill();
+  x.fillStyle = '#fff'; x.beginPath(); x.arc(-86, -14, 2.2, 0, 7); x.fill();
+  x.restore();
+}
+// Blue marlin boss: long bill, sail dorsal, vertical bars, forked tail.
+function drawMarlin(x, cx, cy, s, ang) {
+  x.save(); x.translate(cx, cy); x.rotate(ang); x.scale(s, s);
+  const body = x.createLinearGradient(0, -80, 0, 80);
+  body.addColorStop(0, '#14295e'); body.addColorStop(.45, '#1d5f9e');
+  body.addColorStop(.72, '#8fc3d4'); body.addColorStop(1, '#e8f0ee');
+  x.fillStyle = '#1a3a72'; // tall sail dorsal
+  x.beginPath(); x.moveTo(-120, -52); x.quadraticCurveTo(-40, -150, 70, -70);
+  x.quadraticCurveTo(96, -52, 120, -34); x.quadraticCurveTo(0, -58, -120, -52);
+  x.fill();
+  x.fillStyle = body; x.beginPath(); // slender torpedo, nose left
+  x.moveTo(-252, 8); x.quadraticCurveTo(-190, -58, -60, -66);
+  x.quadraticCurveTo(130, -72, 246, -24); x.quadraticCurveTo(264, -8, 264, 2);
+  x.quadraticCurveTo(262, 16, 240, 30); x.quadraticCurveTo(110, 76, -80, 66);
+  x.quadraticCurveTo(-200, 54, -252, 8); x.closePath(); x.fill();
+  x.save(); x.clip();
+  x.fillStyle = 'rgba(16,52,110,.5)'; // vertical bars
+  for (let i = 0; i < 8; i++) { const bx = -150 + i * 52;
+    x.beginPath(); x.moveTo(bx, -72); x.quadraticCurveTo(bx + 16, 0, bx, 72);
+    x.lineTo(bx + 20, 72); x.quadraticCurveTo(bx + 34, 0, bx + 20, -72);
+    x.closePath(); x.fill(); }
+  x.fillStyle = 'rgba(255,255,255,.22)';
+  x.beginPath(); x.ellipse(-30, -44, 180, 14, -.04, 0, 7); x.fill();
+  x.restore();
+  x.fillStyle = '#2a3a4e'; // the bill, straight and hard
+  x.beginPath(); x.moveTo(-248, -4); x.lineTo(-398, 26); x.lineTo(-246, 16);
+  x.closePath(); x.fill();
+  x.fillStyle = '#14295e'; // forked crescent tail + long pectoral
+  x.beginPath(); x.moveTo(254, -10); x.quadraticCurveTo(332, -98, 356, -120);
+  x.quadraticCurveTo(334, -40, 308, -4); x.quadraticCurveTo(334, 38, 352, 118);
+  x.quadraticCurveTo(326, 92, 254, 12); x.closePath(); x.fill();
+  x.fillStyle = '#1d5f9e';
+  x.beginPath(); x.moveTo(-120, 30); x.quadraticCurveTo(-40, 112, 30, 124);
+  x.quadraticCurveTo(-52, 56, -96, 22); x.closePath(); x.fill();
+  x.strokeStyle = 'rgba(16,52,96,.65)'; x.lineWidth = 4; // gill plate
+  x.beginPath(); x.moveTo(-168, -54); x.quadraticCurveTo(-132, 0, -166, 56); x.stroke();
+  x.fillStyle = '#0a1626'; x.beginPath(); x.arc(-214, -18, 12, 0, 7); x.fill();
+  x.fillStyle = '#fff'; x.beginPath(); x.arc(-218, -23, 4.2, 0, 7); x.fill();
+  x.strokeStyle = '#0a2c50'; x.lineWidth = 5; // jaw clamped on the hook
+  x.beginPath(); x.moveTo(-252, 10); x.quadraticCurveTo(-218, 28, -182, 20); x.stroke();
+  x.restore();
+  return { mouthX: cx + Math.cos(ang) * -250 * s - Math.sin(ang) * 14 * s,
+           mouthY: cy + Math.sin(ang) * -250 * s + Math.cos(ang) * 14 * s };
+}
+const GEAR_ROW_Y = 196, GEAR_ROW_H = 60;
 function cardArt(x, name, cx, cy) { // mini painted art per tackle card
   x.save(); x.translate(cx, cy); x.lineCap = 'round';
   if (name === 'Heavy Drag') { // lever-drag reel with star drag
@@ -682,27 +800,6 @@ function cardArt(x, name, cx, cy) { // mini painted art per tackle card
   }
   x.restore();
 }
-function cardRow(x, cards, energy, landed) {
-  x.fillStyle = '#e08a3c'; x.beginPath(); x.arc(108, 734, 34, 0, 7); x.fill();
-  x.strokeStyle = '#ffd98a'; x.lineWidth = 3; x.stroke();
-  txt(x, energy + '/3', 108, 738, 24, '#241040'); txt(x, 'ENERGY', 108, 758, 12, '#241040');
-  cards.forEach((c, i) => {
-    const a = 176 + i * 176;
-    rr(x, a, 700, 162, 68, 12); x.fillStyle = '#f6ecd8'; x.fill();
-    x.strokeStyle = i === 4 ? '#e8b64c' : '#8a6a3a'; x.lineWidth = i === 4 ? 4 : 2; x.stroke();
-    rr(x, a + 6, 705, 150, 24, 8); x.fillStyle = c[2]; x.fill();
-    txt(x, c[0], a + 88, 722, 16, '#fff');
-    cardArt(x, c[0], a + 34, 748);
-    txt(x, c[1], a + 104, 754, 14.5, '#3a2c18', 'center', 'normal');
-    x.fillStyle = '#14405e'; x.beginPath(); x.arc(a + 17, 717, 11, 0, 7); x.fill();
-    txt(x, String(c[3]), a + 17, 723, 15, '#fff');
-  });
-  rr(x, 1076, 700, 168, 42, 12); x.fillStyle = '#1e7a3c'; x.fill();
-  x.strokeStyle = '#bfe8c8'; x.lineWidth = 2; x.stroke();
-  txt(x, 'REEL [R]', 1160, 721, 21, '#fff'); txt(x, 'or give line [G]', 1160, 738, 13, '#d8f2de', 'center', 'normal');
-  rr(x, 1076, 746, 168, 24, 10); x.fillStyle = 'rgba(6,16,36,.9)'; x.fill(); x.stroke();
-  txt(x, 'LANDED ' + (landed === undefined ? 17 : landed), 1160, 763, 15, '#cfe9f5');
-}
 function footer(x) {
   x.fillStyle = 'rgba(4,10,24,.97)'; x.fillRect(0, 781, W, 19);
   x.fillStyle = 'rgba(232,182,76,.55)'; x.fillRect(0, 781, W, 1.6);
@@ -715,152 +812,193 @@ const CARDS_UI = [
   ['Chum Slick','Next fish ×2','#5e2d7a',2],
 ];
 
-function miniFish(x, cx, cy, s, color) { // codex silhouette
-  x.save(); x.translate(cx, cy); x.scale(s, s); x.fillStyle = color;
-  x.beginPath(); x.moveTo(-26, 0); x.quadraticCurveTo(-8, -11, 14, -7);
-  x.quadraticCurveTo(24, -3, 24, 0); x.quadraticCurveTo(24, 4, 13, 8);
-  x.quadraticCurveTo(-9, 11, -26, 0); x.fill();
-  x.beginPath(); x.moveTo(22, 0); x.lineTo(34, -10); x.lineTo(33, 0); x.lineTo(34, 10);
-  x.closePath(); x.fill();
-  x.beginPath(); x.moveTo(-2, -8); x.quadraticCurveTo(4, -16, 10, -7); x.closePath(); x.fill();
-  x.fillStyle = '#0a1626'; x.beginPath(); x.arc(-17, -2, 2.2, 0, 7); x.fill();
-  x.restore();
-}
-function codexStrip(x) { // species codex, base weights straight from the table
-  panel(x, 16, 214, 162, 222);
-  txt(x, 'CODEX · 48', 97, 242, 19, '#ffd98a');
-  const rows = [['BLUEFIN', '45.5 KG', '#1d5f9e'], ['MARLIN', '120 KG', '#2a4a9e'],
-    ['MAHI-MAHI', '14 KG', '#3fae7a'], ['TARPON', '36 KG', '#9fb6c2'],
-    ['ARAPAIMA', '85 KG', '#8a5a3a']];
-  rows.forEach((r, i) => { const y = 268 + i * 34;
-    miniFish(x, 50, y - 4, .82, r[2]);
-    txt(x, r[0], 90, y, 13, '#e8f2f8', 'left');
-    txt(x, r[1] + ' BASE', 90, y + 15, 11.5, '#ffd98a', 'left', 'normal'); });
-}
-function interlock(x, mouthX, mouthY, perfect) {
-  // Visible system chain: 1 hookset -> 2 drag needle -> 3 tackle cards -> 4 price.
-  const chips = [
-    [452, 492, 176, perfect ? '1 · PERFECT SET' : '1 · HOOKSET'],
-    [548, 626, 168, '2 · DRAG NEEDLE'],
-    [540, 756, 200, '3 · TACKLE CARDS'],
-    [956, 676, 150, perfect ? '4 · PRICE ×2' : '4 · PRICE'],
-  ];
-  const pts = [[mouthX, mouthY], [519, 690], [640, 772], [1031, 718]];
-  x.save(); x.strokeStyle = 'rgba(255,217,138,.95)'; x.lineWidth = 3;
-  x.setLineDash([9, 7]); x.shadowColor = 'rgba(255,180,60,.9)'; x.shadowBlur = 7;
-  x.beginPath(); x.moveTo(chips[0][0] + chips[0][2] / 2, chips[0][1] + 15);
-  for (const c of chips.slice(1)) x.lineTo(c[0] + c[2] / 2, c[1] + 15);
-  x.stroke(); x.setLineDash([]);
-  x.strokeStyle = 'rgba(255,217,138,.8)'; x.lineWidth = 2.4; // chip -> system part
-  chips.forEach((c, i) => { x.beginPath();
-    x.moveTo(c[0] + c[2] / 2, c[1] + 15); x.lineTo(pts[i][0], pts[i][1]); x.stroke();
-    x.fillStyle = '#ffd98a'; x.beginPath(); x.arc(pts[i][0], pts[i][1], 6, 0, 7); x.fill();
-    x.strokeStyle = '#241040'; x.lineWidth = 2; x.stroke();
-    x.strokeStyle = 'rgba(255,217,138,.8)'; });
-  x.restore();
-  for (const [a, b, w, s] of chips) {
-    rr(x, a, b, w, 30, 15); x.fillStyle = 'rgba(36,16,64,.94)'; x.fill();
-    x.strokeStyle = '#ffd98a'; x.lineWidth = 2.2; x.stroke();
-    txt(x, s, a + w / 2, b + 21, 15.5, '#ffe9b0');
-  }
-}
-
 // ---- the four preset frames -------------------------------------------------
-function scene1(x, a, g) { // FIGHT: one huge painted bluefin, one huge payoff
+function scene1(x, a, g) { // STRIKE: hook set in the flash, fish fighting back
   a = a || { fishY: 0, fishAng: 0, splash: 1, rodShake: 0 };
   const h = hud(g);
-  skySea(x, 520);
-  splash(x, 845, 532, 1.15 * a.splash);
-  const m = drawTuna(x, 845, 372 + a.fishY, 1.04, -.34 + a.fishAng);
-  drawAnglerRod(x, m.mouthX, m.mouthY, 1 + a.rodShake, -36);
-  topBar(x, h.cast, h.coins, h.spotLabel);
-  banner(x, 'SET THE HOOK IN THE FLASH', 'Perfect set doubles the price — early or late, it spits the lure');
-  intentPills(x, h.next, h.then);
-  txt(x, h.kgLabel, 875, 362, 88, 'rgba(255,255,255,.97)');
-  rr(x, 628, 486, 464, 82, 18); x.fillStyle = 'rgba(6,16,36,.94)'; x.fill();
-  x.strokeStyle = '#ffd98a'; x.lineWidth = 3; x.stroke();
-  txt(x, h.landLabel, 860, 538, 52, '#ffd98a');
-  txt(x, h.fishLabel, 860, 562, 17, '#fff3d6');
-  tensionBar(x, h.tension, 'TENSION');
-  planStrip(x, h.plan, 'SNAP = 0 · LURE LOST');
-  cardRow(x, handCards(g), h.energy, h.landed);
+  skySea(x, 560);
+  splash(x, 865, 570, 1.12 * a.splash);
+  const m = drawTuna(x, 865, 358 + a.fishY, 1.02, -.38 + a.fishAng);
+  drawAnglerRod(x, m.mouthX, m.mouthY, 1 + a.rodShake, -64);
+  header(x, { coins: h.coins, cast: h.cast, spotLabel: h.spotLabel });
+  const bite = g && g.phase === 'bite';
+  strikeTag(x, bite ? 'BITE — STRIKE NOW' : 'STRIKE — PERFECT SET ×2',
+    bite ? 'Set the hook inside the flash' : 'Hook in the jaw · fish surging against the drag',
+    bite ? '#d63a2a' : '#e8b64c');
+  strikeControls(x, h, { easeHot: h.tension >= 80, snap: g ? g.snapAt : 100 });
   paintFinish(x); footer(x);
 }
-function scene2(x) { // BITE: the flash, lure at the mouth, timing ring closing
-  skySea(x, 520);
-  splash(x, 840, 532, 1.05);
-  const m = drawTuna(x, 840, 418, 1.02, -.16);
-  drawAnglerRod(x, m.mouthX, m.mouthY, .45, -36);
-  topBar(x, 23, 12480);
-  banner(x, 'BITE! SET THE HOOK — NOW', 'Inside the flash: perfect ×2 · outside: it spits the lure');
-  intentPills(x, 'SHAKE +8', 'JUMP +12');
-  x.strokeStyle = '#ffd98a'; x.lineWidth = 6;
-  x.beginPath(); x.arc(m.mouthX, m.mouthY, 74, 0, 7); x.stroke();
-  x.strokeStyle = '#d63a2a'; x.lineWidth = 4;
-  x.beginPath(); x.arc(m.mouthX, m.mouthY, 104, -.6, 2.2); x.stroke();
-  txt(x, 'BITE!', m.mouthX, m.mouthY - 128, 56, '#fff');
-  txt(x, '91 KG', 875, 412, 76, 'rgba(255,255,255,.97)');
-  rr(x, 628, 486, 464, 82, 18); x.fillStyle = 'rgba(6,16,36,.94)'; x.fill();
-  x.strokeStyle = '#ffd98a'; x.lineWidth = 3; x.stroke();
-  txt(x, 'LAND +58,240', 860, 538, 52, '#ffd98a');
-  txt(x, 'BLUEFIN TUNA · PERFECT SET ×2', 860, 562, 17, '#fff3d6');
-  tensionBar(x, 38, 'TENSION');
-  planStrip(x, '91 KG × 320 ×2 PERFECT SET = LAND 58,240', 'EARLY / LATE = 0');
-  cardRow(x, CARDS_UI, 3); paintFinish(x); footer(x);
-}
-function scene3(x) { // LANDED: tuna at the gunwale, payoff explodes
-  skySea(x, 520);
-  splash(x, 690, 538, .95);
-  const m = drawTuna(x, 690, 448, 1.02, -.1);
-  drawAnglerRod(x, m.mouthX, m.mouthY, .25, -36);
-  topBar(x, 23, 70720);
-  banner(x, 'LANDED! THE FLASH PAID ×2', 'Perfect hookset, clean fight, bluefin at the boat');
-  txt(x, '+58,240', 660, 322, 88, '#ffd98a');
-  panel(x, 880, 190, 330, 252);
-  txt(x, 'CATCH RECEIPT', 1045, 224, 22, '#ffd98a');
-  const rows = [['Species','BLUEFIN TUNA'],['Weight','91.0 KG'],['Base','45.5 ×2 LEGEND'],
-    ['Price','320 / KG'],['Hookset','PERFECT ×2'],['Fight','9 REELS · 0 SNAPS'],
-    ['Coins','12,480 → 70,720']];
-  rows.forEach((r, i) => { txt(x, r[0], 902, 260 + i * 26, 17, '#cfe9f5', 'left', 'normal');
-    txt(x, r[1], 1190, 260 + i * 26, 17, '#fff', 'right'); });
-  tensionBar(x, 12, 'TENSION');
-  planStrip(x, '91 KG × 320 ×2 PERFECT SET = LAND 58,240', 'NEXT CAST: CHUM ×2');
-  cardRow(x, CARDS_UI, 2); paintFinish(x); footer(x);
-}
-function scene4(x, g) { // TACKLE SHOP: press T, buy with coins, stats change
-  const h = hud(g);
-  skySea(x, 470);
-  topBar(x, h.cast, g ? g.coins : 70720, h.spotLabel);
-  banner(x, 'TACKLE SHOP — BUY IT, FIGHT DIFFERENT', 'Keys 1–6 or click BUY · coins spent, tackle equipped at once');
+const LOG_SPECIES = [ // fish-log cards: name -> card colours
+  ['Atlantic Bluefin Tuna', '#1d5f9e', '#7fb6c9'], ['Blue Marlin', '#14295e', '#4a86c2'],
+  ['Mahi-Mahi', '#1e7a5e', '#7ac74f'], ['Tarpon', '#5a7a8e', '#c8d8de'],
+  ['Arapaima', '#7a3a2a', '#c2784a'], ['Swordfish', '#2a3a6e', '#8a9ac2'],
+];
+function scene2(x, g) { // SHOP / FISH LOG: clean tabs, big fish cards, gear list
+  const h = hud(g), coins = g ? g.coins : 12480;
+  const stats = g ? [g.landed, g.snapped, g.spat, g.bestKg, g.bestPay]
+                  : [17, 3, 5, 91, 58240];
+  uiBg(x);
+  header(x, { tabs: true, active: g ? g.tab : 'log', coins, cast: h.cast,
+              spotLabel: h.spotLabel });
+  txt(x, 'Fish log', 24, 104, 30, '#ffffff', 'left');
+  txt(x, '48 species · base kg & price/kg from the species table', 168, 104, 16,
+      '#9fc3d8', 'left', 'normal');
+  LOG_SPECIES.forEach(([name, c1, c2], i) => {
+    const row = SPECIES.find(s => s[0] === name);
+    const a = 24 + (i % 3) * 278, b = 124 + Math.floor(i / 3) * 232;
+    panel(x, a, b, 264, 218, '#0e2742');
+    rr(x, a + 14, b + 14, 104, 26, 8); x.fillStyle = '#14405e'; x.fill();
+    txt(x, row[1], a + 66, b + 32, 13, '#bfe3f2');
+    if (BOSSES.includes(name)) { rr(x, a + 186, b + 14, 64, 26, 8);
+      x.fillStyle = '#a52a20'; x.fill(); txt(x, 'BOSS', a + 218, b + 32, 13, '#ffffff'); }
+    fishArt(x, a + 132, b + 94, .92, c1, c2, /Marlin|Swordfish/.test(name));
+    txt(x, name, a + 132, b + 160, 20, '#ffffff');
+    txt(x, row[2] + ' kg base · ' + row[3] + '/kg', a + 132, b + 186, 16, '#ffd98a');
+    txt(x, SPECIES.filter(s => s[1] === row[1]).length + ' species in ' + row[1] + ' pool',
+        a + 132, b + 206, 13.5, '#9fc3d8', 'center', 'normal');
+  });
+  panel(x, 868, 124, 388, 450); // gear shop, same screen as the log
+  txt(x, 'Gear shop', 892, 160, 24, '#ffffff', 'left');
+  txt(x, 'Keys 1–6 or click · equipped at once', 892, 184, 14.5, '#9fc3d8', 'left', 'normal');
   const colors = ['#7a4e2c','#14405e','#1d7a8e','#a52a20','#5e2d7a','#1e7a3c'];
   SHOP_ITEMS.forEach((it, i) => {
-    const a = 110 + (i % 3) * 372, b = 214 + Math.floor(i / 3) * 196;
+    const b = GEAR_ROW_Y + i * GEAR_ROW_H;
     const owned = g && it[4] && g.owned[it[0]];
-    rr(x, a, b, 348, 172, 16); x.fillStyle = owned ? '#d9e8d2' : '#f6ecd8'; x.fill();
-    x.strokeStyle = '#8a6a3a'; x.lineWidth = 2; x.stroke();
-    rr(x, a + 12, b + 12, 324, 44, 10); x.fillStyle = colors[i]; x.fill();
-    txt(x, it[1], a + 174, b + 41, 21, '#fff');
-    txt(x, it[2], a + 174, b + 88, 19, '#3a2c18', 'center', 'normal');
-    if (it[0] === 'rod') { x.strokeStyle = '#26303c'; x.lineWidth = 5; x.lineCap = 'round';
-      x.beginPath(); x.moveTo(a + 22, b + 148); x.quadraticCurveTo(a + 52, b + 108, a + 84, b + 104); x.stroke();
-      x.strokeStyle = '#9aa4ae'; x.lineWidth = 2;
-      x.beginPath(); x.moveTo(a + 84, b + 104); x.lineTo(a + 84, b + 132); x.stroke(); }
+    const afford = coins >= it[3];
+    rr(x, 884, b, 356, 54, 10); x.fillStyle = '#0a1f36'; x.fill();
+    x.strokeStyle = 'rgba(84,130,170,.4)'; x.lineWidth = 1.4; x.stroke();
+    x.fillStyle = colors[i]; x.fillRect(884, b, 5, 54);
+    if (it[0] === 'rod') { x.strokeStyle = '#c8ccd2'; x.lineWidth = 4; x.lineCap = 'round';
+      x.beginPath(); x.moveTo(900, b + 42); x.quadraticCurveTo(918, b + 14, 940, b + 10);
+      x.stroke(); }
     else cardArt(x, { reel: 'Heavy Drag', line: 'Braid Leader', lure: 'Minnow Lure',
-      chum: 'Chum Slick', gaff: 'Gaff' }[it[0]], a + 52, b + 128);
-    txt(x, '◎ ' + it[3].toLocaleString('en-US'), a + 142, b + 140, 27, '#7a4e2c');
-    rr(x, a + 208, b + 112, 124, 42, 11);
-    x.fillStyle = owned ? '#5a7a52' : '#1e7a3c'; x.fill();
-    x.strokeStyle = '#bfe8c8'; x.lineWidth = 2; x.stroke();
-    txt(x, owned ? 'OWNED' : 'BUY [' + (i + 1) + ']', a + 270, b + 140, 20, '#fff');
+      chum: 'Chum Slick', gaff: 'Gaff' }[it[0]], 920, b + 27);
+    txt(x, it[1], 952, b + 24, 15.5, '#ffffff', 'left');
+    txt(x, it[2], 952, b + 44, 13.5, '#9fc3d8', 'left', 'normal');
+    txt(x, '◎ ' + it[3].toLocaleString('en-US'), 1232, b + 22, 16, '#ffe9b0', 'right');
+    rr(x, 1148, b + 28, 84, 22, 8);
+    x.fillStyle = owned ? '#3a4a5a' : afford ? '#1e7a3c' : '#26303c'; x.fill();
+    txt(x, owned ? 'OWNED' : afford ? 'BUY [' + (i + 1) + ']' : 'NEED ◎',
+        1190, b + 44, 13, owned || afford ? '#ffffff' : '#8aa4b8');
   });
-  panel(x, 110, 598, 1060, 44, 'rgba(6,16,36,.94)');
-  txt(x, g ? 'LOG: ' + g.landed + ' LANDED · ' + g.snapped + ' SNAPPED · ' + g.spat +
-        ' SPAT · BEST ' + g.bestKg + ' KG +' + g.bestPay.toLocaleString('en-US') +
-        ' · [B] BOSS FIGHT · [M] MOVE SPOT'
-      : 'LOG: 17 LANDED · 3 SNAPPED · 5 SPAT · BEST 91 KG +58,240 · [B] BOSS FIGHT · [M] MOVE SPOT',
-      640, 627, 20, '#fff3d6');
-  planStrip(x, h.plan, 'BUY: KEYS 1–6 / CLICK');
-  cardRow(x, handCards(g), h.energy, h.landed); paintFinish(x); footer(x);
+  panel(x, 24, 590, 1232, 174); // run log + hand, one quiet strip
+  txt(x, 'Run log', 48, 624, 22, '#ffffff', 'left');
+  [['Landed', stats[0]], ['Snapped', stats[1]], ['Spat lure', stats[2]],
+   ['Best', stats[3] + ' kg']].forEach((s, i) => {
+    const a = 48 + i * 158;
+    rr(x, a, 640, 144, 66, 10); x.fillStyle = '#0a1f36'; x.fill();
+    x.strokeStyle = 'rgba(84,130,170,.4)'; x.lineWidth = 1.4; x.stroke();
+    txt(x, String(s[1]), a + 72, 672, 26, '#ffd98a');
+    txt(x, s[0], a + 72, 694, 14, '#9fc3d8', 'center', 'normal');
+  });
+  txt(x, 'Best payout +' + stats[4].toLocaleString('en-US') + ' · [B] boss cast · [M] move spot',
+      48, 736, 15, '#9fc3d8', 'left', 'normal');
+  txt(x, 'In hand · keys 1–5 · energy ' + h.energy + '/3', 720, 624, 18, '#ffffff', 'left');
+  handCards(g).forEach((c, i) => {
+    const a = 720 + i * 106;
+    rr(x, a, 640, 98, 88, 10); x.fillStyle = '#f6ecd8'; x.fill();
+    rr(x, a + 6, 646, 86, 30, 7); x.fillStyle = c[2]; x.fill();
+    txt(x, c[0].split(' ')[0], a + 49, 659, 13, '#ffffff');
+    txt(x, c[0].split(' ').slice(1).join(' '), a + 49, 674, 13, '#ffffff');
+    txt(x, c[1], a + 49, 696, 11.5, '#3a2c18', 'center', 'normal');
+    txt(x, 'cost ' + c[3], a + 49, 716, 12, '#7a4e2c');
+  });
+  footer(x);
+}
+const SPOT_PINS = [[700,210],[610,300],[545,455],[300,300],[760,560],[210,470],
+  [470,500],[560,600],[640,190],[660,360],[535,340],[250,220],[790,430],
+  [150,530],[330,580],[760,260]];
+function scene3(x, g) { // SPOTS: clean map, one selected spot, its real pool
+  const h = hud(g), sel = g ? g.spot : 8;
+  const hab = SPOTS[sel].replace(/ SPOT \d+$/, '');
+  const pool = SPECIES.filter(s => s[1] === hab);
+  uiBg(x);
+  header(x, { tabs: true, active: 'spots', coins: h.coins, cast: h.cast,
+              spotLabel: h.spotLabel });
+  txt(x, 'Fishing spots', 24, 104, 30, '#ffffff', 'left');
+  txt(x, '16 spots · 9 habitats · M moves · click a pin', 238, 104, 16,
+      '#9fc3d8', 'left', 'normal');
+  panel(x, 24, 124, 820, 640);
+  x.save(); rr(x, 24, 124, 820, 640, 12); x.clip();
+  const sea = x.createLinearGradient(0, 124, 0, 764);
+  sea.addColorStop(0, '#0d3a5e'); sea.addColorStop(1, '#082a48');
+  x.fillStyle = sea; x.fillRect(24, 124, 820, 640);
+  x.strokeStyle = 'rgba(120,190,230,.16)'; x.lineWidth = 2; // depth contours
+  for (let i = 0; i < 5; i++) { x.beginPath();
+    x.ellipse(760, 300, 90 + i * 62, 60 + i * 48, .3, 0, 7); x.stroke(); }
+  x.fillStyle = '#2e4a3a'; // landmass
+  x.beginPath(); x.moveTo(60, 200);
+  x.quadraticCurveTo(240, 150, 400, 210); x.quadraticCurveTo(560, 270, 545, 420);
+  x.quadraticCurveTo(530, 540, 430, 610); x.quadraticCurveTo(320, 700, 180, 690);
+  x.quadraticCurveTo(60, 680, 52, 520); x.quadraticCurveTo(44, 340, 60, 200);
+  x.closePath(); x.fill();
+  x.strokeStyle = '#c2a878'; x.lineWidth = 4; x.stroke(); // sandy coast
+  x.fillStyle = '#17557e'; // lake
+  x.beginPath(); x.ellipse(205, 485, 86, 52, -.2, 0, 7); x.fill();
+  x.strokeStyle = '#3a9ec2'; x.lineWidth = 5; x.lineCap = 'round'; // river to estuary
+  x.beginPath(); x.moveTo(250, 220); x.quadraticCurveTo(330, 320, 300, 400);
+  x.quadraticCurveTo(360, 470, 470, 500); x.stroke();
+  x.fillStyle = 'rgba(232,200,50,.5)'; // reef shallows
+  for (let i = 0; i < 14; i++) { x.beginPath();
+    x.arc(585 + (i * 37) % 110, 275 + (i * 53) % 120, 5, 0, 7); x.fill(); }
+  x.fillStyle = '#17557e'; // pond
+  x.beginPath(); x.ellipse(330, 580, 44, 26, .1, 0, 7); x.fill();
+  x.fillStyle = 'rgba(140,220,200,.28)'; // flats
+  x.beginPath(); x.ellipse(560, 612, 96, 40, .15, 0, 7); x.fill();
+  const zone = (s, a, b) => txt(x, s, a, b, 14, 'rgba(200,230,245,.75)');
+  zone('OPEN SEA', 724, 178); zone('DEEP', 762, 622); zone('REEF', 612, 268);
+  zone('COAST', 492, 472); zone('RIVER', 352, 262); zone('LAKE', 205, 420);
+  zone('ESTUARY', 470, 548); zone('FLATS', 560, 664); zone('POND', 330, 622);
+  SPOT_PINS.forEach(([px, py], i) => {
+    const on = i === sel;
+    if (on) { x.strokeStyle = '#ffd98a'; x.lineWidth = 3;
+      x.beginPath(); x.arc(px, py, 21, 0, 7); x.stroke(); }
+    x.fillStyle = on ? '#e8b64c' : '#bfe3f2';
+    x.beginPath(); x.arc(px, py, on ? 14 : 11, 0, 7); x.fill();
+    x.strokeStyle = '#071426'; x.lineWidth = 2; x.stroke();
+    txt(x, String(i + 1), px, py + 4.5, on ? 13 : 11, '#071426');
+  });
+  const [sx, sy] = SPOT_PINS[sel];
+  rr(x, sx - 86, sy - 58, 172, 30, 9); x.fillStyle = 'rgba(6,16,36,.94)'; x.fill();
+  x.strokeStyle = '#ffd98a'; x.lineWidth = 1.8; x.stroke();
+  txt(x, SPOTS[sel], sx, sy - 38, 15, '#ffd98a');
+  txt(x, '● selected   ○ spot — every habitat pool is reachable', 48, 744, 14,
+      '#9fc3d8', 'left', 'normal');
+  x.restore();
+  panel(x, 868, 124, 388, 640); // selected spot + the pool you cast into
+  txt(x, SPOTS[sel], 892, 166, 26, '#ffffff', 'left');
+  rr(x, 892, 182, 116, 28, 8); x.fillStyle = '#14405e'; x.fill();
+  txt(x, hab, 950, 201, 14, '#bfe3f2');
+  txt(x, pool.length + ' species here', 1024, 201, 15, '#ffd98a', 'left');
+  txt(x, 'Cast hooks only this pool:', 892, 240, 15, '#9fc3d8', 'left', 'normal');
+  pool.forEach((s, i) => { const b = 270 + i * 36;
+    if (i % 2 === 0) { x.fillStyle = 'rgba(20,64,94,.35)'; x.fillRect(884, b - 22, 356, 34); }
+    txt(x, s[0], 892, b, 16, '#ffffff', 'left', 'normal');
+    txt(x, s[2] + ' kg · ' + s[3] + '/kg', 1232, b, 15, '#ffd98a', 'right');
+  });
+  const ny = 270 + pool.length * 36 + 24;
+  txt(x, '[M] move spot — habitat & pool change', 892, ny, 15, '#cfe9f5', 'left', 'normal');
+  txt(x, '[B] boss cast in the boss habitat', 892, ny + 26, 15, '#cfe9f5', 'left', 'normal');
+  txt(x, '6 bosses · 40 casts a run', 892, ny + 52, 15, '#9fc3d8', 'left', 'normal');
+  footer(x);
+}
+function scene4(x) { // BOSS STRIKE: marlin surging, ease off or snap
+  const row = SPECIES.find(s => s[0] === 'Blue Marlin');
+  const kg = Math.round(row[2] * 1.5 * 10) / 10; // 180 kg boss specimen
+  const h = { fishName: 'Blue Marlin — boss', coins: 12480, cast: 24,
+    spotLabel: 'OPEN SEA · SPOT 1/16',
+    fishDetail: kg + ' kg · ' + row[3] + '/kg · perfect set ×2',
+    landValue: Math.round(kg * row[3] * 2), dist: 168, stamina: 386,
+    next: 'SURGE +18', then: 'RUN +16', tension: 84 };
+  skySea(x, 560);
+  splash(x, 885, 570, 1.18);
+  const m = drawMarlin(x, 885, 352, 1.0, -.30);
+  drawAnglerRod(x, m.mouthX, m.mouthY, 1.15, -64);
+  header(x, { coins: h.coins, cast: h.cast, spotLabel: h.spotLabel });
+  strikeTag(x, 'BOSS STRIKE', 'Blue Marlin · stamina ×2 · run / jump / surge', '#d63a2a');
+  strikeControls(x, h, { easeHot: true,
+    hint: 'Ease off now — surge takes tension to 102%' });
+  paintFinish(x); footer(x);
 }
 const SCENES = [scene1, scene2, scene3, scene4];
 
@@ -1009,14 +1147,22 @@ if (typeof document !== 'undefined') {
   const q = new URLSearchParams(location.search).get('scene');
   if (q) { SCENES[Math.min(4, Math.max(1, +q)) - 1](x); }
   else {
-    const g = newGame(42); let msg = 'Press C / click: cast the lure · T: tackle shop';
+    const g = newGame(42);
+    let msg = 'C / click: cast · T gear · L fish log · P spots';
     const draw = () => {
-      if (g.shopOpen) { scene4(x, g); }
+      if (g.view === 'spots') scene3(x, g);
+      else if (g.shopOpen) scene2(x, g);
       else { scene1(x, g.anim, g); // HUD numbers all read from live state
-        if (g.phase === 'bite' && g.anim.flashOn)
-          txt(x, 'BITE!', 640, 250, 64, '#fff'); }
-      panel(x, 240, 178, 800, 40, 'rgba(6,16,36,.92)');
-      txt(x, msg, 640, 205, 20, '#fff3d6'); };
+        if (g.phase === 'bite' && g.anim.flashOn) {
+          panel(x, 540, 206, 200, 52, 'rgba(165,42,32,.94)');
+          txt(x, 'BITE!', 640, 242, 34, '#fff'); } }
+      if (g.view === 'spots' || g.shopOpen) {
+        panel(x, 760, 70, 496, 34, 'rgba(6,16,36,.92)');
+        txt(x, msg, 1008, 93, 15, '#fff3d6');
+      } else {
+        panel(x, 290, 626, 700, 36, 'rgba(6,16,36,.92)');
+        txt(x, msg, 640, 650, 17, '#fff3d6');
+      } };
     let lastT = performance.now(); // live motion: fish, spray, rod, flash
     const frame = now => { animTick(g, Math.min(.05, (now - lastT) / 1000));
       lastT = now; draw(); requestAnimationFrame(frame); };
@@ -1032,47 +1178,70 @@ if (typeof document !== 'undefined') {
         const r = hookset(g, off);
         msg = r === 'spat' ? 'Too late — it spat the lure. C to cast again'
           : (r === 'perfect' ? 'PERFECT SET x2! ' : 'Hooked! ') + g.fish[0] + ' ' + g.kg +
-            ' kg — R reel, G give line. Tension ' + g.tension + '%';
+            ' kg — R reel, G ease off. Tension ' + g.tension + '%';
       } else if (g.phase === 'fight') {
         msg = g.fish[0] + ' ' + g.kg + ' kg · tension ' + g.tension + '% · distance ' +
-          g.distance + 'm · NEXT ' + g.intent[0][0] + ' — R reel / G give line';
+          g.distance + 'm · NEXT ' + g.intent[0][0] + ' — R reel / G ease off';
       }
       draw();
     };
     document.addEventListener('keydown', e => {
       const k = e.key.toLowerCase();
-      if (k === 't' || k === 'escape') { g.shopOpen = k === 't' ? !g.shopOpen : false;
-        msg = g.shopOpen ? 'SHOP: keys 1–6 buy · T close · coins ' + g.coins
-          : 'Press C / click: cast the lure · T: tackle shop'; draw(); }
+      if (k === 't' || k === 'l' || k === 'p' || k === 'escape') {
+        if (k === 'escape') { g.shopOpen = false; g.view = 'fight'; }
+        else if (k === 'p') { g.view = g.view === 'spots' ? 'fight' : 'spots';
+          g.shopOpen = false; }
+        else { const want = k === 't' ? 'gear' : 'log';
+          g.shopOpen = !(g.shopOpen && g.tab === want);
+          g.tab = want; g.view = 'fight'; }
+        msg = g.view === 'spots' ? 'SPOTS: click a pin or M to move · P close'
+          : g.shopOpen ? 'SHOP/LOG: keys 1–6 buy · T/L close · coins ' + g.coins
+          : 'C / click: cast · T gear · L fish log · P spots'; draw(); }
       else if (g.shopOpen && k >= '1' && k <= '6') {
         try { msg = 'Bought ' + buyItem(g, +k - 1) + ' · coins ' + g.coins; }
         catch (err) { msg = err.message.replace('HOOKSET assert: ', ''); } draw(); }
-      else if (k === 'm' && !g.shopOpen) { msg = 'Moved: ' + moveSpot(g) + ' · ' +
+      else if (k === 'm') { msg = 'Moved: ' + moveSpot(g) + ' · ' +
         spotPool(g).length + ' species here · C cast, B boss'; draw(); }
-      else if (k === 'b' && !g.shopOpen &&
+      else if (k === 'b' && !g.shopOpen && g.view !== 'spots' &&
                ['idle','landed','spat','snapped'].includes(g.phase)) {
         const bn = startBoss(g);
         msg = 'BOSS ' + bn + ' ' + g.kg + ' kg at ' + SPOTS[g.spot] + ' — wait for the flash';
         const iv = setInterval(() => { if (tickWait(g)) { clearInterval(iv);
           msg = 'BOSS BITE! SPACE now to set the hook'; g.biteStart = performance.now(); draw(); } }, 50);
         draw(); }
-      else if (k === 'c' || k === ' ') { e.preventDefault(); if (!g.shopOpen) step(); }
+      else if (k === 'c' || k === ' ') { e.preventDefault();
+        if (!g.shopOpen) { g.view = 'fight'; step(); } }
       else if (k === 'r' && g.phase === 'fight') { const r = reel(g);
         msg = r === 'landed' ? 'LANDED! coins ' + g.coins + ' — C to cast again'
           : r === 'snapped' ? 'LINE SNAPS — pays 0. C to cast again'
           : 'Reeling... tension ' + g.tension + '% distance ' + g.distance + 'm NEXT ' + g.intent[0][0]; draw(); }
       else if (k === 'g' && g.phase === 'fight') { const r = giveLine(g);
         msg = r === 'snapped' ? 'LINE SNAPS — pays 0. C to cast again'
-          : 'Giving line... tension ' + g.tension + '% NEXT ' + g.intent[0][0]; draw(); }
+          : 'Easing off... tension ' + g.tension + '% NEXT ' + g.intent[0][0]; draw(); }
       else if (k >= '1' && k <= '5' && g.hand[+k - 1]) {
         try { msg = 'Played ' + playCard(g, +k - 1); } catch (err) { msg = err.message; } draw(); }
     });
     cv.addEventListener('click', e => {
-      if (!g.shopOpen) { step(); return; }
       const r = cv.getBoundingClientRect();
       const mx = (e.clientX - r.left) * W / r.width, my = (e.clientY - r.top) * H / r.height;
-      for (let i = 0; i < 6; i++) { const a = 110 + (i % 3) * 372, b = 214 + Math.floor(i / 3) * 196;
-        if (mx >= a && mx <= a + 348 && my >= b && my <= b + 172) {
+      if (g.shopOpen || g.view === 'spots') { // tabs switch screens
+        for (let i = 0; i < 3; i++)
+          if (mx >= TAB_X[i] && mx <= TAB_X[i] + TAB_W && my >= 14 && my <= 50) {
+            if (TAB_DEFS[i][0] === 'spots') { g.view = 'spots'; g.shopOpen = false; }
+            else { g.tab = TAB_DEFS[i][0]; g.view = 'fight'; g.shopOpen = true; }
+            draw(); return; }
+      }
+      if (g.view === 'spots') { // click a pin to travel there
+        for (let i = 0; i < SPOT_PINS.length; i++) {
+          const [px, py] = SPOT_PINS[i];
+          if ((mx - px) ** 2 + (my - py) ** 2 <= 24 ** 2) {
+            msg = 'Moved: ' + moveSpot(g, i) + ' · ' + spotPool(g).length + ' species here';
+            draw(); return; } }
+        return;
+      }
+      if (!g.shopOpen) { step(); return; }
+      for (let i = 0; i < 6; i++) { const b = GEAR_ROW_Y + i * GEAR_ROW_H;
+        if (mx >= 884 && mx <= 1240 && my >= b && my <= b + 54) {
           try { msg = 'Bought ' + buyItem(g, i) + ' · coins ' + g.coins; }
           catch (err) { msg = err.message.replace('HOOKSET assert: ', ''); }
           draw(); return; } }
