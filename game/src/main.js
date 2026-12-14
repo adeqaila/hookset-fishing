@@ -74,18 +74,49 @@ function newGame(seed) {
     fish: null, kg: 0, perfect: false, tension: 0, distance: 0, stamina: 0,
     intent: [MOVES[0], MOVES[1]], biteTick: 0, flashAt: 0, log: [],
     hand: ['Heavy Drag','Braid Leader','Minnow Lure','Gaff','Chum Slick'],
-    wideWindow: false, gaffBonus: false, chum: false, landed: 0, snapped: 0, spat: 0 };
+    wideWindow: false, gaffBonus: false, chum: false, landed: 0, snapped: 0, spat: 0,
+    owned: {}, snapAt: 100, rodRelief: 0, dragBonus: 0, lureFast: false, shopOpen: false,
+    spot: 0, boss: false, bossName: null,
+    anim: { t: 0, fishY: 0, fishAng: 0, splash: 1, rodShake: 0, flashOn: true } };
+}
+function spotHabitat(g) { return SPOTS[g.spot].replace(/ SPOT \d+$/, ''); }
+function spotPool(g) { // the species table you actually fish at this spot
+  return SPECIES.filter(s => s[1] === spotHabitat(g) && s[2] >= (g.chum ? 14 : 0));
+}
+function moveSpot(g, i) { // M cycles spots; habitat + species pool change with it
+  g.spot = ((i === undefined ? g.spot + 1 : i) % SPOTS.length + SPOTS.length) % SPOTS.length;
+  g.log.push('moved to ' + SPOTS[g.spot] + ' (' + spotPool(g).length + ' species)');
+  return SPOTS[g.spot];
 }
 function castLure(g) {
   assert(g.phase === 'idle' || g.phase === 'landed' || g.phase === 'spat' || g.phase === 'snapped', 'cast phase');
-  g.cast++; g.phase = 'wait'; g.biteTick = 0;
+  g.cast++; g.phase = 'wait'; g.biteTick = 0; g.boss = false; g.bossName = null;
   g.flashAt = 30 + Math.floor(g.rng() * 40); // ticks until the BITE flash
-  const pool = SPECIES.filter(s => s[2] >= (g.chum ? 14 : 0));
+  if (g.lureFast) g.flashAt = Math.max(5, g.flashAt - 15); // bought Mackerel Minnow
+  let pool = spotPool(g);
+  if (!pool.length) pool = SPECIES.filter(s => s[1] === spotHabitat(g));
   g.fish = pool[Math.floor(g.rng() * pool.length)];
   const mult = g.chum ? 2.0 : (0.7 + g.rng() * 0.9);
   g.kg = Math.round(g.fish[2] * mult * 10) / 10; g.chum = false;
-  g.log.push('cast ' + g.cast + ': lure out, waiting');
+  g.log.push('cast ' + g.cast + ' at ' + SPOTS[g.spot] + ': lure out, waiting');
   return g;
+}
+// Boss fight, playable end to end: B casts at a named boss in its habitat,
+// same BITE flash + hookset timing, then a harder fight (more stamina,
+// stronger intent) for a x1.5 specimen at species price, perfect set x2.
+function startBoss(g, name) {
+  assert(g.phase === 'idle' || g.phase === 'landed' || g.phase === 'spat' || g.phase === 'snapped', 'boss phase');
+  const bossName = name || BOSSES[Math.floor(g.rng() * BOSSES.length)];
+  const row = SPECIES.find(s => s[0] === bossName);
+  assert(row && BOSSES.includes(bossName), 'boss species ' + bossName);
+  const spotIdx = SPOTS.findIndex(s => s.startsWith(row[1] + ' SPOT'));
+  if (spotIdx >= 0) g.spot = spotIdx; // travel to the boss habitat
+  g.cast++; g.phase = 'wait'; g.biteTick = 0; g.boss = true; g.bossName = bossName;
+  g.fish = row; g.kg = Math.round(row[2] * 1.5 * 10) / 10;
+  g.flashAt = 24 + Math.floor(g.rng() * 30);
+  if (g.lureFast) g.flashAt = Math.max(5, g.flashAt - 15);
+  g.log.push('BOSS cast at ' + SPOTS[g.spot] + ': ' + bossName + ' ' + g.kg + ' kg');
+  return bossName;
 }
 function tickWait(g) { // advance waiting; returns true on the bite flash tick
   if (g.phase !== 'wait') return false;
@@ -103,28 +134,33 @@ function hookset(g, offset) {
     return 'spat';
   }
   g.perfect = Math.abs(offset) <= perfectW;
-  g.phase = 'fight'; g.tension = 38; g.distance = 60 + Math.round(g.kg);
-  g.stamina = 40 + Math.round(g.kg * 1.2);
-  g.intent = [MOVES[Math.floor(g.rng() * MOVES.length)], MOVES[Math.floor(g.rng() * MOVES.length)]];
-  g.log.push((g.perfect ? 'PERFECT set x2' : 'hooked') + ': ' + g.fish[0] + ' ' + g.kg + ' kg');
+  g.phase = 'fight'; g.tension = g.boss ? 48 : 38;
+  g.distance = 60 + Math.round(g.kg);
+  g.stamina = (40 + Math.round(g.kg * 1.2)) * (g.boss ? 2 : 1);
+  const strong = MOVES.filter(m => m[1] >= 12); // bosses only run/jump/surge
+  const deck = g.boss ? strong : MOVES;
+  g.intent = [deck[Math.floor(g.rng() * deck.length)], deck[Math.floor(g.rng() * deck.length)]];
+  g.log.push((g.perfect ? 'PERFECT set x2' : 'hooked') + ': ' +
+    (g.boss ? 'BOSS ' : '') + g.fish[0] + ' ' + g.kg + ' kg');
   return g.perfect ? 'perfect' : 'hooked';
 }
 function fishMove(g) {
-  const m = g.intent[0]; g.intent = [g.intent[1], MOVES[Math.floor(g.rng() * MOVES.length)]];
-  g.tension += m[1]; g.distance += m[2]; g.stamina -= 6;
-  if (g.tension >= 100) { g.phase = 'snapped'; g.snapped++; g.log.push(m[0] + ': LINE SNAPS, pays 0'); return 'snapped'; }
+  const deck = g.boss ? MOVES.filter(mv => mv[1] >= 12) : MOVES;
+  const m = g.intent[0]; g.intent = [g.intent[1], deck[Math.floor(g.rng() * deck.length)]];
+  g.tension += Math.max(2, m[1] - g.dragBonus); g.distance += m[2]; g.stamina -= 6;
+  if (g.tension >= g.snapAt) { g.phase = 'snapped'; g.snapped++; g.log.push(m[0] + ': LINE SNAPS, pays 0'); return 'snapped'; }
   return m[0];
 }
 function reel(g) { // crank: close distance, tension climbs, fish tires
   assert(g.phase === 'fight', 'reel phase');
-  g.distance -= 18; g.tension += 7; g.stamina -= 10;
-  if (g.tension >= 100) { g.phase = 'snapped'; g.snapped++; g.log.push('reel: LINE SNAPS, pays 0'); return 'snapped'; }
+  g.distance -= 18; g.tension += Math.max(2, 7 - g.rodRelief); g.stamina -= 10;
+  if (g.tension >= g.snapAt) { g.phase = 'snapped'; g.snapped++; g.log.push('reel: LINE SNAPS, pays 0'); return 'snapped'; }
   if (g.distance <= 0 || g.stamina <= 0) return landFish(g);
   return fishMove(g);
 }
 function giveLine(g) { // drop the rod tip: tension bleeds off, fish takes line
   assert(g.phase === 'fight', 'give phase');
-  g.tension = Math.max(5, g.tension - 22); g.distance += 10; g.stamina -= 4;
+  g.tension = Math.max(5, g.tension - 22 - g.dragBonus); g.distance += 10; g.stamina -= 4;
   return fishMove(g);
 }
 function payout(g) {
@@ -149,6 +185,42 @@ function playCard(g, i) {
   if (card === 'Chum Slick') g.chum = true;
   g.log.push('card: ' + card);
   return card;
+}
+// ---- tackle shop: real purchases, coins spent, stats change -----------------
+// [id, name, effect label, price, one-time?] — frame 4 renders exactly this.
+const SHOP_ITEMS = [
+  ['rod', 'TUNA STAND-UP 5.5FT', 'Rod · reel tension −5', 12000, true],
+  ['reel', 'LEVER DRAG 50W', 'Reel · drag +6 vs runs', 18500, true],
+  ['line', '65 LB BRAID', 'Line · snaps at 110%', 4200, true],
+  ['lure', 'MACKEREL MINNOW', 'Lure · bite −15 ticks', 900, true],
+  ['chum', 'CHUM SLICK', 'Next fish ×2 size', 2400, false],
+  ['gaff', 'GAFF', 'Landed +10%', 3100, false],
+];
+function buyItem(g, i) {
+  const it = SHOP_ITEMS[i]; assert(it, 'shop item exists');
+  assert(!(it[4] && g.owned[it[0]]), it[1] + ' already owned');
+  assert(g.coins >= it[3], 'need ' + it[3] + ' coins for ' + it[1] + ', have ' + g.coins);
+  g.coins -= it[3]; g.owned[it[0]] = (g.owned[it[0]] || 0) + 1;
+  if (it[0] === 'rod') g.rodRelief = 5;          // reeling adds 2 tension, not 7
+  if (it[0] === 'reel') g.dragBonus = 6;         // runs surge less, give-line bleeds more
+  if (it[0] === 'line') g.snapAt = 110;          // braid holds past 100%
+  if (it[0] === 'lure') g.lureFast = true;       // bite flash comes 15 ticks sooner
+  if (it[0] === 'chum') g.chum = true;           // next cast: double-size fish
+  if (it[0] === 'gaff') g.gaffBonus = true;      // next landed fish +10%
+  g.log.push('bought ' + it[1] + ' for ' + it[3] + ', coins ' + g.coins);
+  return it[1];
+}
+// ---- live animation tick: pure state -> motion offsets ----------------------
+// Driven by requestAnimationFrame in the browser; asserted headless below.
+function animTick(g, dt) {
+  const a = g.anim; a.t += dt;
+  const fight = g.phase === 'fight' || g.phase === 'bite';
+  a.fishY = Math.sin(a.t * (fight ? 3.4 : 1.6)) * (fight ? 16 : 7);       // leap / swim bob
+  a.fishAng = Math.sin(a.t * 2.7) * (fight ? .09 : .04);                  // body thrash
+  a.splash = 1 + Math.sin(a.t * 5.2) * .22;                               // spray pulsing
+  a.rodShake = (g.tension / 100) * Math.sin(a.t * 31) * .05;              // blank shudders under load
+  a.flashOn = Math.floor(a.t * 6) % 2 === 0;                              // BITE flash blink
+  return a;
 }
 
 // ---- painted rendering ----------------------------------------------------
@@ -374,11 +446,12 @@ const CARDS_UI = [
 ];
 
 // ---- the four preset frames -------------------------------------------------
-function scene1(x) { // FIGHT: bluefin leaping against a bent rod, mid-battle
+function scene1(x, a) { // FIGHT: bluefin leaping against a bent rod, mid-battle
+  a = a || { fishY: 0, fishAng: 0, splash: 1, rodShake: 0 }; // preset frame = frozen
   skySea(x, 560);
-  splash(x, 848, 575, 1.1);
-  const m = drawTuna(x, 848, 438, .9, -.34);
-  drawAnglerRod(x, m.mouthX, m.mouthY, 1);
+  splash(x, 848, 575, 1.1 * a.splash);
+  const m = drawTuna(x, 848, 438 + a.fishY, .9, -.34 + a.fishAng);
+  drawAnglerRod(x, m.mouthX, m.mouthY, 1 + a.rodShake);
   topBar(x, 23, 12480);
   banner(x, 'SET THE HOOK IN THE FLASH', 'Perfect set doubles the price — early or late, it spits the lure');
   intentPills(x, 'JUMP +12', 'RUN +16');
@@ -442,31 +515,29 @@ function scene3(x) { // LANDED: tuna at the gunwale, receipt explodes
   planStrip(x, '91 KG × 320 ×2 PERFECT SET = LAND 58,240', 'NEXT CAST: CHUM ×2');
   cardRow(x, CARDS_UI, 2); footer(x);
 }
-function scene4(x) { // TACKLE SHOP / LOG: rods, reels, lures that change the fight
+function scene4(x, g) { // TACKLE SHOP: press T, buy with coins, stats change
   skySea(x, 470);
-  topBar(x, 23, 70720);
-  banner(x, 'TACKLE THAT CHANGES THE FIGHT', 'Heavier drag, wider flash, bigger fish — every card is real');
-  const items = [
-    ['TUNA STAND-UP 5.5FT','Rod · tension −8/reel','#7a4e2c','12,000'],
-    ['LEVER DRAG 50W','Reel · drag +20','#14405e','18,500'],
-    ['65 LB BRAID','Line · snap at 110%','#1d7a8e','4,200'],
-    ['MACKEREL MINNOW','Lure · bite −15 ticks','#a52a20','900'],
-    ['CHUM SLICK','Next fish ×2 size','#5e2d7a','2,400'],
-    ['GAFF','Landed +10%','#1e7a3c','3,100'],
-  ];
-  items.forEach((it, i) => {
+  topBar(x, 23, g ? g.coins : 70720);
+  banner(x, 'TACKLE SHOP — BUY IT, FIGHT DIFFERENT', 'Keys 1–6 or click BUY · coins spent, tackle equipped at once');
+  const colors = ['#7a4e2c','#14405e','#1d7a8e','#a52a20','#5e2d7a','#1e7a3c'];
+  SHOP_ITEMS.forEach((it, i) => {
     const a = 110 + (i % 3) * 372, b = 214 + Math.floor(i / 3) * 196;
-    rr(x, a, b, 348, 172, 16); x.fillStyle = '#f6ecd8'; x.fill();
+    const owned = g && it[4] && g.owned[it[0]];
+    rr(x, a, b, 348, 172, 16); x.fillStyle = owned ? '#d9e8d2' : '#f6ecd8'; x.fill();
     x.strokeStyle = '#8a6a3a'; x.lineWidth = 2; x.stroke();
-    rr(x, a + 12, b + 12, 324, 44, 10); x.fillStyle = it[2]; x.fill();
-    txt(x, it[0], a + 174, b + 41, 21, '#fff');
-    txt(x, it[1], a + 174, b + 92, 19, '#3a2c18', 'center', 'normal');
-    txt(x, '◎ ' + it[3], a + 174, b + 138, 30, '#7a4e2c');
+    rr(x, a + 12, b + 12, 324, 44, 10); x.fillStyle = colors[i]; x.fill();
+    txt(x, it[1], a + 174, b + 41, 21, '#fff');
+    txt(x, it[2], a + 174, b + 88, 19, '#3a2c18', 'center', 'normal');
+    txt(x, '◎ ' + it[3].toLocaleString('en-US'), a + 104, b + 140, 28, '#7a4e2c');
+    rr(x, a + 208, b + 112, 124, 42, 11);
+    x.fillStyle = owned ? '#5a7a52' : '#1e7a3c'; x.fill();
+    x.strokeStyle = '#bfe8c8'; x.lineWidth = 2; x.stroke();
+    txt(x, owned ? 'OWNED' : 'BUY [' + (i + 1) + ']', a + 270, b + 140, 20, '#fff');
   });
   panel(x, 110, 622, 1060, 46, 'rgba(6,16,36,.94)');
-  txt(x, 'LOG: 17 LANDED · 3 SNAPPED · 5 SPAT THE LURE · BEST BLUEFIN 91 KG +58,240',
-      640, 652, 22, '#fff3d6');
-  planStrip(x, '91 KG × 320 ×2 PERFECT SET = LAND 58,240', 'SHOP OPEN [T]');
+  txt(x, 'LOG: 17 LANDED · 3 SNAPPED · 5 SPAT · BEST 91 KG +58,240 · [B] BOSS FIGHT · [M] MOVE SPOT',
+      640, 652, 20, '#fff3d6');
+  planStrip(x, '91 KG × 320 ×2 PERFECT SET = LAND 58,240', 'BUY: KEYS 1–6 / CLICK');
   cardRow(x, CARDS_UI, 2); footer(x);
 }
 const SCENES = [scene1, scene2, scene3, scene4];
@@ -512,22 +583,91 @@ function simulate() {
   playCard(g, g.hand.indexOf('Chum Slick')); g.phase = 'idle'; castLure(g);
   assert(g.kg >= 28, 'chum doubles size, kg=' + g.kg);
   out.push('cards spent+real: minnow flash ' + before + '->' + Math.max(5, before - 15) + ', chum kg=' + g.kg);
+  // shop: coins spent, tackle equipped, stats really change the fight
+  g = newGame(13); g.coins = 70720;
+  buyItem(g, 0); buyItem(g, 1); buyItem(g, 2); buyItem(g, 3);
+  assert(g.coins === 70720 - 12000 - 18500 - 4200 - 900, 'shop coins deducted: ' + g.coins);
+  assert(g.rodRelief === 5 && g.dragBonus === 6 && g.snapAt === 110 && g.lureFast, 'tackle equipped');
+  let threw = false; try { buyItem(g, 0); } catch (e) { threw = /already owned/.test(e.message); }
+  assert(threw, 'one-time rod cannot be rebought');
+  g.phase = 'idle'; castLure(g); const fastFlash = g.flashAt;
+  assert(fastFlash <= 55, 'bought lure: bite sooner, flashAt=' + fastFlash);
+  guard = 0; while (!tickWait(g) && guard++ < 200) {}
+  g.fish = BLUEFIN; g.kg = 91; hookset(g, 0);
+  g.tension = 90; g.distance = 90; g.stamina = 200; g.intent = [MOVES[0], MOVES[0]];
+  const t0 = g.tension; reel(g); // rod relief + drag: 90 +2 +10 = 102 < 110 braid
+  assert(g.phase === 'fight' && g.tension === 102, 'braid holds at 102, tension=' + g.tension);
+  out.push('shop buy: coins 70720->' + g.coins + ' rod/reel/line/lure equipped, braid holds tension ' + t0 + '->102 (snap 110)');
+  g = newGame(13); threw = false;
+  try { buyItem(g, 1); } catch (e) { threw = /need 18500/.test(e.message); }
+  assert(threw && g.coins === 12480, 'cannot buy what you cannot afford');
+  buyItem(g, 4); assert(g.coins === 12480 - 2400 && g.chum, 'chum consumable bought');
+  out.push('shop guard: unaffordable reel refused, chum bought coins->' + g.coins);
+  // animation tick moves fish, splash, rod and flash over time
+  g = newGame(17); g.phase = 'fight'; g.tension = 72;
+  const a1 = Object.assign({}, animTick(g, .1));
+  const a2 = Object.assign({}, animTick(g, .23));
+  assert(a1.fishY !== a2.fishY && a1.splash !== a2.splash && a1.rodShake !== a2.rodShake,
+    'animTick moves fish/splash/rod');
+  let blinks = new Set();
+  for (let i = 0; i < 20; i++) blinks.add(animTick(g, .05).flashOn);
+  assert(blinks.size === 2, 'bite flash blinks');
+  out.push('anim tick: fishY ' + a1.fishY.toFixed(1) + '->' + a2.fishY.toFixed(1) +
+    ', splash ' + a1.splash.toFixed(2) + '->' + a2.splash.toFixed(2) +
+    ', rodShake ' + a1.rodShake.toFixed(3) + '->' + a2.rodShake.toFixed(3) + ', flash blinks');
+  // spots: moving changes habitat and the real species pool you cast into
+  g = newGame(19);
+  assert(spotHabitat(g) === 'OPEN SEA' && spotPool(g).every(s => s[1] === 'OPEN SEA'), 'open sea pool');
+  const seaPool = spotPool(g).map(s => s[0]).join(',');
+  moveSpot(g, SPOTS.indexOf('RIVER SPOT 1'));
+  assert(spotHabitat(g) === 'RIVER' && spotPool(g).length > 0 &&
+    spotPool(g).every(s => s[1] === 'RIVER'), 'river pool');
+  assert(spotPool(g).map(s => s[0]).join(',') !== seaPool, 'pool changed with spot');
+  castLure(g);
+  assert(g.fish[1] === 'RIVER', 'cast at river spot hooks river species: ' + g.fish[0]);
+  out.push('spot move: OPEN SEA pool -> RIVER SPOT 1 pool (' + spotPool(g).length +
+    ' river species), cast fish=' + g.fish[0] + ' [' + g.fish[1] + ']');
+  // boss fight playable: travel, flash, hookset, hard fight, landed payout
+  g = newGame(23); buyItem(g, 2); // braid, snap 110 — boss runs hard
+  const bn = startBoss(g, 'Blue Marlin');
+  assert(bn === 'Blue Marlin' && g.boss && g.kg === 180 && spotHabitat(g) === 'OPEN SEA',
+    'boss specimen 120x1.5=180kg');
+  guard = 0; while (!tickWait(g) && guard++ < 200) {}
+  assert(g.phase === 'bite' && hookset(g, 1) === 'perfect', 'boss perfect set');
+  assert(g.stamina === (40 + Math.round(180 * 1.2)) * 2, 'boss double stamina ' + g.stamina);
+  assert(payout(g) === 180 * 420 * 2, 'boss payout ' + payout(g));
+  guard = 0;
+  while (g.phase === 'fight' && guard++ < 200) {
+    if (g.tension > 72) giveLine(g); else reel(g);
+  }
+  out.push('boss fight: Blue Marlin 180kg perfect payout=' + (180 * 420 * 2) +
+    ' end=' + g.phase + ' coins=' + g.coins + ' casts=' + g.cast);
+  assert(g.phase === 'landed' && g.coins === 12480 - 4200 + 180 * 420 * 2, 'boss landed pays');
   out.push('content: 48 species, 72 lures, 16 spots, 6 bosses, 8 rods, 8 reels, 40 casts');
   return out;
 }
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = { SPECIES, LURES, RODS, REELS, LINES, SPOTS, BOSSES, MOVES,
-    newGame, castLure, tickWait, hookset, reel, giveLine, payout, playCard, simulate };
+    newGame, castLure, tickWait, hookset, reel, giveLine, payout, playCard,
+    SHOP_ITEMS, buyItem, animTick, spotHabitat, spotPool, moveSpot, startBoss, simulate };
 }
 if (typeof document !== 'undefined') {
   const cv = document.getElementById('c'), x = cv.getContext('2d');
   const q = new URLSearchParams(location.search).get('scene');
   if (q) { SCENES[Math.min(4, Math.max(1, +q)) - 1](x); }
   else {
-    const g = newGame(42); let msg = 'Press C / click: cast the lure';
-    const draw = () => { scene1(x);
-      panel(x, 340, 150, 600, 44, 'rgba(6,16,36,.92)');
-      txt(x, msg, 640, 179, 21, '#fff3d6'); };
+    const g = newGame(42); let msg = 'Press C / click: cast the lure · T: tackle shop';
+    const draw = () => {
+      if (g.shopOpen) { scene4(x, g); }
+      else { scene1(x, g.anim);
+        if (g.phase === 'bite' && g.anim.flashOn)
+          txt(x, 'BITE!', 640, 250, 64, '#fff'); }
+      panel(x, 240, 150, 800, 44, 'rgba(6,16,36,.92)');
+      txt(x, msg, 640, 179, 20, '#fff3d6'); };
+    let lastT = performance.now(); // live motion: fish, spray, rod, flash
+    const frame = now => { animTick(g, Math.min(.05, (now - lastT) / 1000));
+      lastT = now; draw(); requestAnimationFrame(frame); };
+    requestAnimationFrame(frame);
     const step = () => {
       if (g.phase === 'idle' || g.phase === 'landed' || g.phase === 'spat' || g.phase === 'snapped') {
         castLure(g); msg = 'Lure out... wait for the BITE flash';
@@ -548,7 +688,22 @@ if (typeof document !== 'undefined') {
     };
     document.addEventListener('keydown', e => {
       const k = e.key.toLowerCase();
-      if (k === 'c' || k === ' ') { e.preventDefault(); step(); }
+      if (k === 't' || k === 'escape') { g.shopOpen = k === 't' ? !g.shopOpen : false;
+        msg = g.shopOpen ? 'SHOP: keys 1–6 buy · T close · coins ' + g.coins
+          : 'Press C / click: cast the lure · T: tackle shop'; draw(); }
+      else if (g.shopOpen && k >= '1' && k <= '6') {
+        try { msg = 'Bought ' + buyItem(g, +k - 1) + ' · coins ' + g.coins; }
+        catch (err) { msg = err.message.replace('HOOKSET assert: ', ''); } draw(); }
+      else if (k === 'm' && !g.shopOpen) { msg = 'Moved: ' + moveSpot(g) + ' · ' +
+        spotPool(g).length + ' species here · C cast, B boss'; draw(); }
+      else if (k === 'b' && !g.shopOpen &&
+               ['idle','landed','spat','snapped'].includes(g.phase)) {
+        const bn = startBoss(g);
+        msg = 'BOSS ' + bn + ' ' + g.kg + ' kg at ' + SPOTS[g.spot] + ' — wait for the flash';
+        const iv = setInterval(() => { if (tickWait(g)) { clearInterval(iv);
+          msg = 'BOSS BITE! SPACE now to set the hook'; g.biteStart = performance.now(); draw(); } }, 50);
+        draw(); }
+      else if (k === 'c' || k === ' ') { e.preventDefault(); if (!g.shopOpen) step(); }
       else if (k === 'r' && g.phase === 'fight') { const r = reel(g);
         msg = r === 'landed' ? 'LANDED! coins ' + g.coins + ' — C to cast again'
           : r === 'snapped' ? 'LINE SNAPS — pays 0. C to cast again'
@@ -559,7 +714,16 @@ if (typeof document !== 'undefined') {
       else if (k >= '1' && k <= '5' && g.hand[+k - 1]) {
         try { msg = 'Played ' + playCard(g, +k - 1); } catch (err) { msg = err.message; } draw(); }
     });
-    cv.addEventListener('click', step);
+    cv.addEventListener('click', e => {
+      if (!g.shopOpen) { step(); return; }
+      const r = cv.getBoundingClientRect();
+      const mx = (e.clientX - r.left) * W / r.width, my = (e.clientY - r.top) * H / r.height;
+      for (let i = 0; i < 6; i++) { const a = 110 + (i % 3) * 372, b = 214 + Math.floor(i / 3) * 196;
+        if (mx >= a && mx <= a + 348 && my >= b && my <= b + 172) {
+          try { msg = 'Bought ' + buyItem(g, i) + ' · coins ' + g.coins; }
+          catch (err) { msg = err.message.replace('HOOKSET assert: ', ''); }
+          draw(); return; } }
+    });
     draw();
   }
 }
