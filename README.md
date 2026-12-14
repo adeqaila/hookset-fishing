@@ -31,5 +31,13 @@ hook (timing is everything); **R** reels (distance closes, tension climbs),
 **G** gives line (tension bleeds off, fish takes line). Keys **1–5** play
 tackle cards, spent on use and energy-gated: Heavy Drag tension −20,
 Braid Leader wider flash window, Minnow Lure bite comes 15 ticks sooner,
-Gaff landed +10%, Chum Slick next fish ×2 size. `?scene=1..4` renders the
-frozen preset frames (fight, bite flash, landed receipt, tackle shop).
+Gaff landed +10%, Chum Slick next fish ×2 size. **T** opens the tackle
+shop: keys **1–6** or click BUY spend coins and equip at once (rod reel
+tension −5, lever-drag reel +6 vs runs, 65 lb braid snaps at 110%, mackerel
+minnow bite −15 ticks, chum/gaff consumables). **M** moves spot — habitat
+and the real species pool change with it. **B** casts at a named boss
+(×1.5 specimen, double stamina, run/jump/surge intent) in its habitat.
+The live scene animates via `requestAnimationFrame`: fish leaps and
+thrashes, spray pulses, the rod shudders under tension, the BITE flash
+blinks. `?scene=1..4` renders the frozen preset frames (fight, bite flash,
+landed receipt, tackle shop).
