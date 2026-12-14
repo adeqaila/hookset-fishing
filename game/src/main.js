@@ -272,7 +272,7 @@ function handCards(g) { // live hand -> card UI rows (spent cards disappear)
 }
 
 // ---- painted rendering ----------------------------------------------------
-const W = 1280, H = 873;
+const W = 1280, H = 800;
 function rr(x, a, b, w, h, r) { x.beginPath(); x.moveTo(a + r, b);
   x.arcTo(a + w, b, a + w, b + h, r); x.arcTo(a + w, b + h, a, b + h, r);
   x.arcTo(a, b + h, a, b, r); x.arcTo(a, b, a + w, b, r); x.closePath(); }
@@ -373,7 +373,7 @@ function skySea(x, horizon) {
     x.quadraticCurveTo(bx + len / 2, by - 3 + rnd(i + 21) * 6, bx + len, by); x.stroke();
   }
   for (let i = 0; i < 60; i++) { // darker impasto flecks for depth
-    const bx = rnd(i + 2000) * 1260, by = 60 + rnd(i + 2500) * 760;
+    const bx = rnd(i + 2000) * 1260, by = 60 + rnd(i + 2500) * 690;
     x.strokeStyle = 'rgba(16,8,44,' + (.05 + rnd(i + 3) * .08) + ')';
     x.lineWidth = 2.5 + rnd(i + 31) * 5;
     x.beginPath(); x.moveTo(bx, by); x.lineTo(bx + 22 + rnd(i + 41) * 52, by - 2); x.stroke();
@@ -386,11 +386,11 @@ function paintFinish(x) {
   for (let i = 0; i < 1100; i++) {
     x.fillStyle = i % 2 ? 'rgba(255,246,224,' + (.03 + rnd(i) * .06) + ')'
       : 'rgba(10,6,32,' + (.03 + rnd(i) * .06) + ')';
-    x.fillRect(rnd(i + 4000) * W, rnd(i + 6000) * 852, 1.7, 1.7);
+    x.fillRect(rnd(i + 4000) * W, rnd(i + 6000) * 779, 1.7, 1.7);
   }
-  const vg = x.createRadialGradient(640, 420, 380, 640, 440, 900);
+  const vg = x.createRadialGradient(640, 390, 360, 640, 405, 880);
   vg.addColorStop(0, 'rgba(12,6,36,0)'); vg.addColorStop(1, 'rgba(12,6,36,.30)');
-  x.fillStyle = vg; x.fillRect(0, 0, W, 854);
+  x.fillStyle = vg; x.fillRect(0, 0, W, 781);
 }
 function splash(x, cx, cy, s) {
   x.fillStyle = 'rgba(230,250,255,.92)';
@@ -484,7 +484,8 @@ function drawTuna(x, cx, cy, s, ang) {
            mouthY: cy + Math.sin(ang) * -285 * s + Math.cos(ang) * 10 * s };
 }
 // Angler leaning into the fight, bent rod, reel, guides, line to the hook.
-function drawAnglerRod(x, mouthX, mouthY, bend) {
+function drawAnglerRod(x, mouthX, mouthY, bend, dy) {
+  dy = dy || 0; x.save(); x.translate(0, dy); mouthY -= dy;
   x.fillStyle = '#5a3a22'; x.beginPath(); // boat hull + gunwale
   x.moveTo(58, 612); x.lineTo(430, 612); x.lineTo(392, 668); x.lineTo(104, 668); x.closePath(); x.fill();
   x.save(); x.clip(); // hull planks + sunset sheen + waterline
@@ -576,6 +577,7 @@ function drawAnglerRod(x, mouthX, mouthY, bend) {
   x.beginPath(); x.moveTo(mouthX - 2, mouthY + 2);
   x.quadraticCurveTo(mouthX + 16, mouthY + 26, mouthX + 30, mouthY + 12); x.stroke();
   x.beginPath(); x.moveTo(mouthX + 30, mouthY + 12); x.lineTo(mouthX + 20, mouthY + 6); x.stroke();
+  x.restore();
 }
 function topBar(x, cast, coins, spotLabel) {
   x.fillStyle = 'rgba(6,16,36,.92)'; x.fillRect(0, 0, W, 46);
@@ -586,21 +588,21 @@ function topBar(x, cast, coins, spotLabel) {
   panel(x, 1162, 7, 104, 33); txt(x, 'TACKLE [T]', 1214, 30, 15.5, '#bfe3f2');
 }
 function banner(x, main, sub) {
-  panel(x, 190, 58, 900, 76, 'rgba(10,20,52,.92)');
-  txt(x, main, 640, 100, 33, '#fff3d6');
-  txt(x, sub, 640, 126, 20, '#ffd98a', 'center', 'normal');
+  panel(x, 230, 54, 820, 68, 'rgba(10,20,52,.92)');
+  txt(x, main, 640, 92, 32, '#fff3d6');
+  txt(x, sub, 640, 116, 19, '#ffd98a', 'center', 'normal');
 }
 function intentPills(x, next, then) {
-  rr(x, 520, 150, 216, 44, 12); x.fillStyle = '#a52a20'; x.fill();
+  rr(x, 520, 130, 216, 42, 12); x.fillStyle = '#a52a20'; x.fill();
   x.strokeStyle = '#ffd98a'; x.lineWidth = 2; x.stroke();
-  txt(x, 'NEXT ' + next, 628, 179, 23, '#fff');
-  rr(x, 748, 150, 196, 44, 12); x.fillStyle = '#14405e'; x.fill(); x.stroke();
-  txt(x, 'THEN ' + then, 846, 179, 23, '#cfe9f5');
+  txt(x, 'NEXT ' + next, 628, 158, 23, '#fff');
+  rr(x, 748, 130, 196, 42, 12); x.fillStyle = '#14405e'; x.fill(); x.stroke();
+  txt(x, 'THEN ' + then, 846, 158, 23, '#cfe9f5');
 }
 function tensionBar(x, pct, label) { // drag needle over green/yellow/red zones
-  panel(x, 150, 664, 470, 50, 'rgba(6,16,36,.94)');
-  const x0 = 306, x1 = 602, y = 690;
-  txt(x, label + ' ' + pct + '%', 168, 697, 17, '#ffffff', 'left');
+  panel(x, 455, 596, 470, 48, 'rgba(6,16,36,.94)');
+  const x0 = 592, x1 = 908, y = 620;
+  txt(x, label + ' ' + pct + '%', 473, 627, 17, '#ffffff', 'left');
   const zones = [[0, 55, '#2f9e4f'], [55, 80, '#e8b64c'], [80, 100, '#d63a2a']];
   for (const [a, b, c] of zones) { x.fillStyle = c;
     rr(x, x0 + (x1 - x0) * a / 100, y - 7, (x1 - x0) * (b - a) / 100, 14, 6); x.fill(); }
@@ -618,11 +620,11 @@ function tensionBar(x, pct, label) { // drag needle over green/yellow/red zones
   txt(x, 'SNAP', x0 + (x1 - x0) * .90, y + 20, 10.5, '#f2a49a');
 }
 function planStrip(x, plan, right) {
-  panel(x, 120, 718, 1040, 46, 'rgba(6,16,36,.94)');
-  rr(x, 136, 728, 72, 27, 7); x.fillStyle = '#e8b64c'; x.fill();
-  txt(x, 'PLAN', 172, 748, 19, '#241040');
-  txt(x, plan, 226, 750, 25, '#fff3d6', 'left');
-  txt(x, right, 1144, 750, 21, '#f2a49a', 'right');
+  panel(x, 120, 652, 1040, 42, 'rgba(6,16,36,.94)');
+  rr(x, 136, 660, 72, 27, 7); x.fillStyle = '#e8b64c'; x.fill();
+  txt(x, 'PLAN', 172, 679, 19, '#241040');
+  txt(x, plan, 226, 681, 25, '#fff3d6', 'left');
+  txt(x, right, 1144, 681, 21, '#f2a49a', 'right');
 }
 function cardArt(x, name, cx, cy) { // mini painted art per tackle card
   x.save(); x.translate(cx, cy); x.lineCap = 'round';
@@ -681,31 +683,31 @@ function cardArt(x, name, cx, cy) { // mini painted art per tackle card
   x.restore();
 }
 function cardRow(x, cards, energy, landed) {
-  x.fillStyle = '#e08a3c'; x.beginPath(); x.arc(108, 812, 42, 0, 7); x.fill();
+  x.fillStyle = '#e08a3c'; x.beginPath(); x.arc(108, 734, 34, 0, 7); x.fill();
   x.strokeStyle = '#ffd98a'; x.lineWidth = 3; x.stroke();
-  txt(x, energy + '/3', 108, 812, 27, '#241040'); txt(x, 'ENERGY', 108, 836, 14, '#241040');
+  txt(x, energy + '/3', 108, 738, 24, '#241040'); txt(x, 'ENERGY', 108, 758, 12, '#241040');
   cards.forEach((c, i) => {
     const a = 176 + i * 176;
-    rr(x, a, 772, 162, 82, 12); x.fillStyle = '#f6ecd8'; x.fill();
+    rr(x, a, 700, 162, 68, 12); x.fillStyle = '#f6ecd8'; x.fill();
     x.strokeStyle = i === 4 ? '#e8b64c' : '#8a6a3a'; x.lineWidth = i === 4 ? 4 : 2; x.stroke();
-    rr(x, a + 6, 778, 150, 27, 8); x.fillStyle = c[2]; x.fill();
-    txt(x, c[0], a + 88, 797, 16.5, '#fff');
-    cardArt(x, c[0], a + 34, 828);
-    txt(x, c[1], a + 104, 834, 15, '#3a2c18', 'center', 'normal');
-    x.fillStyle = '#14405e'; x.beginPath(); x.arc(a + 17, 791, 12, 0, 7); x.fill();
-    txt(x, String(c[3]), a + 17, 797, 16, '#fff');
+    rr(x, a + 6, 705, 150, 24, 8); x.fillStyle = c[2]; x.fill();
+    txt(x, c[0], a + 88, 722, 16, '#fff');
+    cardArt(x, c[0], a + 34, 748);
+    txt(x, c[1], a + 104, 754, 14.5, '#3a2c18', 'center', 'normal');
+    x.fillStyle = '#14405e'; x.beginPath(); x.arc(a + 17, 717, 11, 0, 7); x.fill();
+    txt(x, String(c[3]), a + 17, 723, 15, '#fff');
   });
-  rr(x, 1076, 772, 168, 50, 12); x.fillStyle = '#1e7a3c'; x.fill();
+  rr(x, 1076, 700, 168, 42, 12); x.fillStyle = '#1e7a3c'; x.fill();
   x.strokeStyle = '#bfe8c8'; x.lineWidth = 2; x.stroke();
-  txt(x, 'REEL [R]', 1160, 796, 22, '#fff'); txt(x, 'or give line [G]', 1160, 816, 14, '#d8f2de', 'center', 'normal');
-  rr(x, 1076, 828, 168, 28, 10); x.fillStyle = 'rgba(6,16,36,.9)'; x.fill(); x.stroke();
-  txt(x, 'LANDED ' + (landed === undefined ? 17 : landed), 1160, 848, 16, '#cfe9f5');
+  txt(x, 'REEL [R]', 1160, 721, 21, '#fff'); txt(x, 'or give line [G]', 1160, 738, 13, '#d8f2de', 'center', 'normal');
+  rr(x, 1076, 746, 168, 24, 10); x.fillStyle = 'rgba(6,16,36,.9)'; x.fill(); x.stroke();
+  txt(x, 'LANDED ' + (landed === undefined ? 17 : landed), 1160, 763, 15, '#cfe9f5');
 }
 function footer(x) {
-  x.fillStyle = 'rgba(4,10,24,.97)'; x.fillRect(0, 854, W, 19);
-  x.fillStyle = 'rgba(232,182,76,.55)'; x.fillRect(0, 854, W, 1.6);
+  x.fillStyle = 'rgba(4,10,24,.97)'; x.fillRect(0, 781, W, 19);
+  x.fillStyle = 'rgba(232,182,76,.55)'; x.fillRect(0, 781, W, 1.6);
   txt(x, '48 SPECIES · 72 LURE FORMS · 16 SPOTS · 9 HABITATS · 6 BOSSES · 8 RODS · 8 REELS · 6 LINES · 5 FIGHT MOVES · 40 CASTS',
-      640, 868.5, 14.5, '#ffd98a');
+      640, 795.5, 14.5, '#ffd98a');
 }
 const CARDS_UI = [
   ['Heavy Drag','Tension −20','#7a4e2c',1],['Braid Leader','Wider flash','#14405e',1],
@@ -764,77 +766,63 @@ function interlock(x, mouthX, mouthY, perfect) {
 }
 
 // ---- the four preset frames -------------------------------------------------
-function scene1(x, a, g) { // FIGHT: bluefin leaping against a bent rod, mid-battle
-  a = a || { fishY: 0, fishAng: 0, splash: 1, rodShake: 0 }; // preset frame = frozen
-  const h = hud(g); // live game -> state numbers; preset -> cover numbers
-  skySea(x, 560);
-  splash(x, 848, 575, 1.1 * a.splash);
-  const m = drawTuna(x, 848, 438 + a.fishY, .9, -.34 + a.fishAng);
-  drawAnglerRod(x, m.mouthX, m.mouthY, 1 + a.rodShake);
+function scene1(x, a, g) { // FIGHT: one huge painted bluefin, one huge payoff
+  a = a || { fishY: 0, fishAng: 0, splash: 1, rodShake: 0 };
+  const h = hud(g);
+  skySea(x, 520);
+  splash(x, 845, 532, 1.15 * a.splash);
+  const m = drawTuna(x, 845, 372 + a.fishY, 1.04, -.34 + a.fishAng);
+  drawAnglerRod(x, m.mouthX, m.mouthY, 1 + a.rodShake, -36);
   topBar(x, h.cast, h.coins, h.spotLabel);
   banner(x, 'SET THE HOOK IN THE FLASH', 'Perfect set doubles the price — early or late, it spits the lure');
   intentPills(x, h.next, h.then);
-  codexStrip(x);
-  txt(x, h.kgLabel, 858, 422, 72, 'rgba(255,255,255,.96)');
-  rr(x, 690, 546, 336, 50, 16); x.fillStyle = 'rgba(6,16,36,.92)'; x.fill();
-  x.strokeStyle = '#ffd98a'; x.lineWidth = 2.4; x.stroke();
-  txt(x, h.landLabel, 858, 583, 38, '#ffd98a');
-  panel(x, 693, 600, 330, 36); txt(x, h.fishLabel, 858, 624, 19, '#fff3d6');
-  panel(x, 1036, 214, 224, 196);
-  txt(x, 'FIGHT LEDGER', 1148, 244, 20, '#ffd98a');
-  x.strokeStyle = 'rgba(232,182,76,.35)'; x.lineWidth = 1.4;
-  x.beginPath(); x.moveTo(1052, 256); x.lineTo(1244, 256); x.stroke();
-  h.rows.forEach((r, i) => { txt(x, r[0], 1056, 278 + i * 23, 17, '#cfe9f5', 'left', 'normal');
-    txt(x, r[1], 1242, 278 + i * 23, 17, i === 5 ? '#f2a49a' : '#fff', 'right'); });
+  txt(x, h.kgLabel, 875, 362, 88, 'rgba(255,255,255,.97)');
+  rr(x, 628, 486, 464, 82, 18); x.fillStyle = 'rgba(6,16,36,.94)'; x.fill();
+  x.strokeStyle = '#ffd98a'; x.lineWidth = 3; x.stroke();
+  txt(x, h.landLabel, 860, 538, 52, '#ffd98a');
+  txt(x, h.fishLabel, 860, 562, 17, '#fff3d6');
   tensionBar(x, h.tension, 'TENSION');
   planStrip(x, h.plan, 'SNAP = 0 · LURE LOST');
   cardRow(x, handCards(g), h.energy, h.landed);
-  interlock(x, m.mouthX, m.mouthY, !g || g.perfect);
   paintFinish(x); footer(x);
 }
 function scene2(x) { // BITE: the flash, lure at the mouth, timing ring closing
-  skySea(x, 560);
-  splash(x, 830, 568, 1.0);
-  const m = drawTuna(x, 830, 478, .92, -.16);
-  drawAnglerRod(x, m.mouthX, m.mouthY, .45);
+  skySea(x, 520);
+  splash(x, 840, 532, 1.05);
+  const m = drawTuna(x, 840, 418, 1.02, -.16);
+  drawAnglerRod(x, m.mouthX, m.mouthY, .45, -36);
   topBar(x, 23, 12480);
   banner(x, 'BITE! SET THE HOOK — NOW', 'Inside the flash: perfect ×2 · outside: it spits the lure');
-  x.strokeStyle = '#ffd98a'; x.lineWidth = 6; // closing timing ring on the mouth
+  intentPills(x, 'SHAKE +8', 'JUMP +12');
+  x.strokeStyle = '#ffd98a'; x.lineWidth = 6;
   x.beginPath(); x.arc(m.mouthX, m.mouthY, 74, 0, 7); x.stroke();
   x.strokeStyle = '#d63a2a'; x.lineWidth = 4;
   x.beginPath(); x.arc(m.mouthX, m.mouthY, 104, -.6, 2.2); x.stroke();
-  txt(x, 'BITE!', m.mouthX, m.mouthY - 128, 54, '#fff');
-  txt(x, '91 KG', 855, 470, 62, 'rgba(255,255,255,.95)');
-  intentPills(x, 'SHAKE +8', 'JUMP +12');
-  panel(x, 96, 200, 300, 164);
-  txt(x, 'THE FLASH', 246, 232, 21, '#ffd98a');
-  const rows = [['Early set','SPITS IT · 0'],['Perfect set','×2 PRICE'],['Good set','HOOKED'],
-    ['Late set','SPITS IT · 0'],['Braid Leader','WIDER FLASH']];
-  rows.forEach((r, i) => { txt(x, r[0], 118, 264 + i * 23, 17, '#cfe9f5', 'left', 'normal');
-    txt(x, r[1], 378, 264 + i * 23, 17, i === 1 ? '#9fe8b0' : '#fff', 'right'); });
+  txt(x, 'BITE!', m.mouthX, m.mouthY - 128, 56, '#fff');
+  txt(x, '91 KG', 875, 412, 76, 'rgba(255,255,255,.97)');
+  rr(x, 628, 486, 464, 82, 18); x.fillStyle = 'rgba(6,16,36,.94)'; x.fill();
+  x.strokeStyle = '#ffd98a'; x.lineWidth = 3; x.stroke();
+  txt(x, 'LAND +58,240', 860, 538, 52, '#ffd98a');
+  txt(x, 'BLUEFIN TUNA · PERFECT SET ×2', 860, 562, 17, '#fff3d6');
   tensionBar(x, 38, 'TENSION');
   planStrip(x, '91 KG × 320 ×2 PERFECT SET = LAND 58,240', 'EARLY / LATE = 0');
   cardRow(x, CARDS_UI, 3); paintFinish(x); footer(x);
 }
-function scene3(x) { // LANDED: tuna at the gunwale, receipt explodes
-  skySea(x, 560);
-  splash(x, 700, 585, .9);
-  const m = drawTuna(x, 700, 512, .98, -.1);
-  drawAnglerRod(x, m.mouthX, m.mouthY, .25);
+function scene3(x) { // LANDED: tuna at the gunwale, payoff explodes
+  skySea(x, 520);
+  splash(x, 690, 538, .95);
+  const m = drawTuna(x, 690, 448, 1.02, -.1);
+  drawAnglerRod(x, m.mouthX, m.mouthY, .25, -36);
   topBar(x, 23, 70720);
   banner(x, 'LANDED! THE FLASH PAID ×2', 'Perfect hookset, clean fight, bluefin at the boat');
-  txt(x, '+58,240', 700, 392, 72, '#ffd98a');
-  panel(x, 880, 214, 330, 252);
-  txt(x, 'CATCH RECEIPT', 1045, 248, 22, '#ffd98a');
+  txt(x, '+58,240', 660, 322, 88, '#ffd98a');
+  panel(x, 880, 190, 330, 252);
+  txt(x, 'CATCH RECEIPT', 1045, 224, 22, '#ffd98a');
   const rows = [['Species','BLUEFIN TUNA'],['Weight','91.0 KG'],['Base','45.5 ×2 LEGEND'],
     ['Price','320 / KG'],['Hookset','PERFECT ×2'],['Fight','9 REELS · 0 SNAPS'],
     ['Coins','12,480 → 70,720']];
-  rows.forEach((r, i) => { txt(x, r[0], 902, 284 + i * 26, 17, '#cfe9f5', 'left', 'normal');
-    txt(x, r[1], 1190, 284 + i * 26, 17, '#fff', 'right'); });
-  panel(x, 120, 214, 286, 150);
-  txt(x, 'LOG · 17 LANDED', 263, 246, 20, '#ffd98a');
-  const log = ['Bluefin 91.0 kg +58,240','Mahi-Mahi 14 kg +2,940','Wahoo 22 kg +5,720','Tarpon 36 kg +5,760'];
-  log.forEach((s, i) => txt(x, s, 263, 280 + i * 24, 16.5, '#e8f2f8', 'center', 'normal'));
+  rows.forEach((r, i) => { txt(x, r[0], 902, 260 + i * 26, 17, '#cfe9f5', 'left', 'normal');
+    txt(x, r[1], 1190, 260 + i * 26, 17, '#fff', 'right'); });
   tensionBar(x, 12, 'TENSION');
   planStrip(x, '91 KG × 320 ×2 PERFECT SET = LAND 58,240', 'NEXT CAST: CHUM ×2');
   cardRow(x, CARDS_UI, 2); paintFinish(x); footer(x);
@@ -865,12 +853,12 @@ function scene4(x, g) { // TACKLE SHOP: press T, buy with coins, stats change
     x.strokeStyle = '#bfe8c8'; x.lineWidth = 2; x.stroke();
     txt(x, owned ? 'OWNED' : 'BUY [' + (i + 1) + ']', a + 270, b + 140, 20, '#fff');
   });
-  panel(x, 110, 622, 1060, 46, 'rgba(6,16,36,.94)');
+  panel(x, 110, 598, 1060, 44, 'rgba(6,16,36,.94)');
   txt(x, g ? 'LOG: ' + g.landed + ' LANDED · ' + g.snapped + ' SNAPPED · ' + g.spat +
         ' SPAT · BEST ' + g.bestKg + ' KG +' + g.bestPay.toLocaleString('en-US') +
         ' · [B] BOSS FIGHT · [M] MOVE SPOT'
       : 'LOG: 17 LANDED · 3 SNAPPED · 5 SPAT · BEST 91 KG +58,240 · [B] BOSS FIGHT · [M] MOVE SPOT',
-      640, 652, 20, '#fff3d6');
+      640, 627, 20, '#fff3d6');
   planStrip(x, h.plan, 'BUY: KEYS 1–6 / CLICK');
   cardRow(x, handCards(g), h.energy, h.landed); paintFinish(x); footer(x);
 }
@@ -1027,8 +1015,8 @@ if (typeof document !== 'undefined') {
       else { scene1(x, g.anim, g); // HUD numbers all read from live state
         if (g.phase === 'bite' && g.anim.flashOn)
           txt(x, 'BITE!', 640, 250, 64, '#fff'); }
-      panel(x, 240, 150, 800, 44, 'rgba(6,16,36,.92)');
-      txt(x, msg, 640, 179, 20, '#fff3d6'); };
+      panel(x, 240, 178, 800, 40, 'rgba(6,16,36,.92)');
+      txt(x, msg, 640, 205, 20, '#fff3d6'); };
     let lastT = performance.now(); // live motion: fish, spray, rod, flash
     const frame = now => { animTick(g, Math.min(.05, (now - lastT) / 1000));
       lastT = now; draw(); requestAnimationFrame(frame); };
