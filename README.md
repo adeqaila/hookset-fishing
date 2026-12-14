@@ -12,12 +12,17 @@ set the hook inside the flash. Early or late and the fish spits the lure for
 the fish runs, jumps and dives (NEXT / THEN intent), you REEL or GIVE LINE
 against a live tension gauge, and at 100% the line snaps for 0.
 
-Frame one is the fight mid-leap: an Atlantic Bluefin Tuna (torpedo body,
-metallic blue back, silver belly, yellow finlets, sickle fins) against a
-bent rod, reel and ring guides, one unbroken line to the minnow lure and
-hook in its mouth. The cover specimen is straight from the species table:
+Frame one is the strike mid-leap: an Atlantic Bluefin Tuna (torpedo body,
+metallic blue back, silver belly, yellow finlets, sickle fins) surging
+against a bent rod, reel and ring guides, one taut line to the minnow lure
+and hook in its jaw, tension needle in the drag zone, NEXT JUMP then RUN,
+REEL or EASE OFF. The strike specimen is straight from the species table:
 base 45.5 kg × 2.0 LEGEND = 91 kg, price 320/kg, perfect set ×2,
-PLAN 91 × 320 ×2 = LAND 58,240, tension 72%, NEXT JUMP then RUN.
+land value 58,240, tension 72%. Frame two is the clean shop / fish-log
+screen (Gear · Spots · Fish log tabs, big species cards, gear list, run
+log, hand), frame three the spots map with the selected spot's real pool,
+frame four a Blue Marlin boss strike at 84% tension — ease off or the
+SURGE snaps the line.
 
 Content is generated in code and asserted at load: 48 real species,
 72 lure forms (12 types × 6 colors), 16 spots across all 9 habitats
@@ -33,16 +38,18 @@ cover numbers.
 Serve `game/` with any static server, e.g. `python3 -m http.server -d game 8080`.
 **C** / click casts and waits for the BITE flash; **SPACE** / click sets the
 hook (timing is everything); **R** reels (distance closes, tension climbs),
-**G** gives line (tension bleeds off, fish takes line). Keys **1–5** play
+**G** eases off (tension bleeds off, fish takes line). Keys **1–5** play
 tackle cards, spent on use and energy-gated: Heavy Drag tension −20,
 Braid Leader wider flash window, Minnow Lure bite comes 15 ticks sooner,
-Gaff landed +10%, Chum Slick next fish ×2 size. **T** opens the tackle
-shop: keys **1–6** or click BUY spend coins and equip at once (rod reel
-tension −5, lever-drag reel +6 vs runs, 65 lb braid snaps at 110%, mackerel
-minnow bite −15 ticks, chum/gaff consumables). **M** moves spot — habitat
-and the real species pool change with it. **B** casts at a named boss
-(×1.5 specimen, double stamina, run/jump/surge intent) in its habitat.
+Gaff landed +10%, Chum Slick next fish ×2 size. **T** opens the gear
+shop and **L** the fish log (one clean tabbed screen): keys **1–6** or
+click a gear row to spend coins and equip at once (rod reel tension −5,
+lever-drag reel +6 vs runs, 65 lb braid snaps at 110%, mackerel minnow
+bite −15 ticks, chum/gaff consumables). **P** opens the spots map (click a
+pin to travel); **M** moves spot — habitat and the real species pool
+change with it. **B** casts at a named boss (×1.5 specimen, double
+stamina, run/jump/surge intent) in its habitat.
 The live scene animates via `requestAnimationFrame`: fish leaps and
 thrashes, spray pulses, the rod shudders under tension, the BITE flash
-blinks. `?scene=1..4` renders the frozen preset frames (fight, bite flash,
-landed receipt, tackle shop).
+blinks. `?scene=1..4` renders the frozen preset frames (strike, shop / fish log,
+spots map, boss strike).
