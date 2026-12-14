@@ -47,9 +47,17 @@ const RODS = ['Ultralight 6ft','Light 6.6ft','Medium 7ft','Medium-Heavy 7.3ft',
 const REELS = ['1000 Spinning','2500 Spinning','4000 Spinning','6000 Spinning',
   '8000 Spinning','Baitcaster 200','Lever Drag 30','Lever Drag 50W'];
 const LINES = ['6 lb Mono','10 lb Mono','20 lb Braid','40 lb Braid','65 lb Braid','80 lb Fluoro'];
-const SEAS = ['OPEN SEA','REEF','COAST','RIVER'];
-const SPOTS = [];
-for (const s of SEAS) for (let i = 1; i <= 4; i++) SPOTS.push(s + ' SPOT ' + i);
+// 16 spots across ALL 9 species habitats, so every one of the 48 species is
+// in some reachable pool (M cycles spots). SPOTS[8] is the cover spot.
+const SPOTS = ['OPEN SEA SPOT 1','REEF SPOT 1','COAST SPOT 1','RIVER SPOT 1',
+  'DEEP SPOT 1','LAKE SPOT 1','ESTUARY SPOT 1','FLATS SPOT 1','OPEN SEA SPOT 2',
+  'REEF SPOT 2','COAST SPOT 2','RIVER SPOT 2','DEEP SPOT 2','LAKE SPOT 2',
+  'POND SPOT 1','OPEN SEA SPOT 3'];
+function spotHabitats() { return [...new Set(SPOTS.map(s => s.replace(/ SPOT \d+$/, '')))]; }
+function reachableSpecies() { // union of every spot pool (no chum size filter)
+  const hab = spotHabitats();
+  return SPECIES.filter(s => hab.includes(s[1]));
+}
 const BOSSES = ['Blue Marlin','Swordfish','Arapaima','Pacific Halibut','Atlantic Sailfish','Atlantic Bluefin Tuna'];
 const CASTS_PER_RUN = 40;
 const MOVES = [ // fish fight intent: [name, tension delta, distance delta]
@@ -60,6 +68,9 @@ assert(SPECIES.length === 48, '48 species');
 assert(LURES.length === 72, '72 lure forms');
 assert(RODS.length === 8 && REELS.length === 8 && LINES.length === 6, 'tackle');
 assert(SPOTS.length === 16 && BOSSES.length === 6, 'spots+bosses');
+assert(spotHabitats().length === 9, 'spots cover 9 habitats');
+assert(reachableSpecies().length === 48,
+  '48/48 species reachable, got ' + reachableSpecies().length);
 const BLUEFIN = SPECIES[0];
 assert(BLUEFIN[0] === 'Atlantic Bluefin Tuna' && BLUEFIN[2] * 2 === 91 && BLUEFIN[3] === 320, 'bluefin cover row');
 assert(91 * 320 * 2 === 58240, 'cover PLAN');
@@ -76,7 +87,7 @@ function newGame(seed) {
     hand: ['Heavy Drag','Braid Leader','Minnow Lure','Gaff','Chum Slick'],
     wideWindow: false, gaffBonus: false, chum: false, landed: 0, snapped: 0, spat: 0,
     owned: {}, snapAt: 100, rodRelief: 0, dragBonus: 0, lureFast: false, shopOpen: false,
-    spot: 0, boss: false, bossName: null,
+    spot: 8, boss: false, bossName: null, bestKg: 0, bestPay: 0,
     anim: { t: 0, fishY: 0, fishAng: 0, splash: 1, rodShake: 0, flashOn: true } };
 }
 function spotHabitat(g) { return SPOTS[g.spot].replace(/ SPOT \d+$/, ''); }
@@ -170,6 +181,8 @@ function payout(g) {
 }
 function landFish(g) {
   const p = payout(g); g.coins += p; g.phase = 'landed'; g.landed++; g.gaffBonus = false;
+  if (g.kg > g.bestKg) g.bestKg = g.kg;
+  if (p > g.bestPay) g.bestPay = p;
   g.log.push('LANDED ' + g.fish[0] + ' ' + g.kg + ' kg +' + p);
   return 'landed';
 }
@@ -221,6 +234,41 @@ function animTick(g, dt) {
   a.rodShake = (g.tension / 100) * Math.sin(a.t * 31) * .05;              // blank shudders under load
   a.flashOn = Math.floor(a.t * 6) % 2 === 0;                              // BITE flash blink
   return a;
+}
+
+// ---- HUD: every number from live state; preset frames pass no game and
+// get the exact cover numbers (cast 23, 91 KG bluefin, tension 72, ...). ----
+function hud(g) {
+  if (!g) return { cast: 23, coins: 12480, spotLabel: 'OPEN SEA · SPOT 9/16',
+    kgLabel: '91 KG', landLabel: 'LAND +58,240', fishLabel: 'BLUEFIN TUNA · PERFECT SET ×2',
+    next: 'JUMP +12', then: 'RUN +16', tension: 72, energy: 2, landed: 17,
+    plan: '91 KG × 320 ×2 PERFECT SET = LAND 58,240',
+    rows: [['Fish','BLUEFIN 91 KG'],['Price','320 ×2 SET'],['Distance','74 m'],
+      ['Stamina','52'],['Drag','HEAVY'],['Snap risk','72%']] };
+  const fish = g.fish, pay = fish ? payout(g) : 0;
+  const short = fish ? fish[0].replace(/^Atlantic /, '').toUpperCase() : 'NO FISH YET';
+  return { cast: g.cast, coins: g.coins,
+    spotLabel: spotHabitat(g) + ' · SPOT ' + (g.spot + 1) + '/16',
+    kgLabel: fish ? g.kg + ' KG' : '— KG',
+    landLabel: 'LAND +' + pay.toLocaleString('en-US'),
+    fishLabel: fish ? fish[0].toUpperCase() + (g.perfect ? ' · PERFECT SET ×2' : ' · ' + g.phase.toUpperCase())
+                    : 'CAST A LURE · WAIT FOR THE FLASH',
+    next: g.intent[0][0] + ' +' + g.intent[0][1],
+    then: g.intent[1][0] + ' +' + g.intent[1][1],
+    tension: Math.round(g.tension), energy: g.energy, landed: g.landed,
+    plan: fish ? g.kg + ' KG × ' + fish[3] + (g.perfect ? ' ×2 PERFECT SET' : '') +
+            ' = LAND ' + pay.toLocaleString('en-US')
+               : 'CAST A LURE — SET THE HOOK IN THE FLASH',
+    rows: [['Fish', fish ? short + ' ' + g.kg + ' KG' : '—'],
+      ['Price', fish ? fish[3] + (g.perfect ? ' ×2 SET' : ' / KG') : '—'],
+      ['Distance', Math.max(0, Math.round(g.distance)) + ' m'],
+      ['Stamina', String(Math.max(0, Math.round(g.stamina)))],
+      ['Drag', g.owned.reel ? 'HEAVY' : 'STANDARD'],
+      ['Snap risk', Math.round(g.tension) + '%']] };
+}
+function handCards(g) { // live hand -> card UI rows (spent cards disappear)
+  if (!g) return CARDS_UI;
+  return g.hand.map(name => CARDS_UI.find(c => c[0] === name)).filter(Boolean);
 }
 
 // ---- painted rendering ----------------------------------------------------
@@ -379,11 +427,11 @@ function drawAnglerRod(x, mouthX, mouthY, bend) {
   x.quadraticCurveTo(mouthX + 16, mouthY + 26, mouthX + 30, mouthY + 12); x.stroke();
   x.beginPath(); x.moveTo(mouthX + 30, mouthY + 12); x.lineTo(mouthX + 20, mouthY + 6); x.stroke();
 }
-function topBar(x, cast, coins) {
+function topBar(x, cast, coins, spotLabel) {
   x.fillStyle = 'rgba(6,16,36,.92)'; x.fillRect(0, 0, W, 46);
   txt(x, 'HOOKSET!', 24, 33, 30, '#ffd98a', 'left');
   txt(x, '♥ 65/88', 300, 32, 22, '#f2c4ce'); txt(x, '◎ ' + coins.toLocaleString('en-US'), 470, 32, 22, '#ffe9b0');
-  txt(x, 'CAST ' + cast + ' OF 40 · OPEN SEA · SPOT 9/16', 800, 32, 21, '#e8f2f8');
+  txt(x, 'CAST ' + cast + ' OF 40 · ' + (spotLabel || 'OPEN SEA · SPOT 9/16'), 800, 32, 21, '#e8f2f8');
   panel(x, 1062, 7, 96, 33); txt(x, 'LOG [L]', 1110, 30, 17, '#bfe3f2');
   panel(x, 1162, 7, 104, 33); txt(x, 'TACKLE [T]', 1214, 30, 15.5, '#bfe3f2');
 }
@@ -414,7 +462,7 @@ function planStrip(x, plan, right) {
   txt(x, plan, 226, 750, 25, '#fff3d6', 'left');
   txt(x, right, 1144, 750, 21, '#f2a49a', 'right');
 }
-function cardRow(x, cards, energy) {
+function cardRow(x, cards, energy, landed) {
   x.fillStyle = '#e08a3c'; x.beginPath(); x.arc(108, 812, 42, 0, 7); x.fill();
   x.strokeStyle = '#ffd98a'; x.lineWidth = 3; x.stroke();
   txt(x, energy + '/3', 108, 812, 27, '#241040'); txt(x, 'ENERGY', 108, 836, 14, '#241040');
@@ -432,7 +480,7 @@ function cardRow(x, cards, energy) {
   x.strokeStyle = '#bfe8c8'; x.lineWidth = 2; x.stroke();
   txt(x, 'REEL [R]', 1160, 796, 22, '#fff'); txt(x, 'or give line [G]', 1160, 816, 14, '#d8f2de', 'center', 'normal');
   rr(x, 1076, 828, 168, 28, 10); x.fillStyle = 'rgba(6,16,36,.9)'; x.fill(); x.stroke();
-  txt(x, 'LANDED 17', 1160, 848, 16, '#cfe9f5');
+  txt(x, 'LANDED ' + (landed === undefined ? 17 : landed), 1160, 848, 16, '#cfe9f5');
 }
 function footer(x) {
   x.fillStyle = 'rgba(4,10,24,.95)'; x.fillRect(0, 858, W, 15);
@@ -446,27 +494,26 @@ const CARDS_UI = [
 ];
 
 // ---- the four preset frames -------------------------------------------------
-function scene1(x, a) { // FIGHT: bluefin leaping against a bent rod, mid-battle
+function scene1(x, a, g) { // FIGHT: bluefin leaping against a bent rod, mid-battle
   a = a || { fishY: 0, fishAng: 0, splash: 1, rodShake: 0 }; // preset frame = frozen
+  const h = hud(g); // live game -> state numbers; preset -> cover numbers
   skySea(x, 560);
   splash(x, 848, 575, 1.1 * a.splash);
   const m = drawTuna(x, 848, 438 + a.fishY, .9, -.34 + a.fishAng);
   drawAnglerRod(x, m.mouthX, m.mouthY, 1 + a.rodShake);
-  topBar(x, 23, 12480);
+  topBar(x, h.cast, h.coins, h.spotLabel);
   banner(x, 'SET THE HOOK IN THE FLASH', 'Perfect set doubles the price — early or late, it spits the lure');
-  intentPills(x, 'JUMP +12', 'RUN +16');
-  txt(x, '91 KG', 858, 422, 72, 'rgba(255,255,255,.96)');
-  txt(x, 'LAND +58,240', 858, 592, 40, '#ffd98a');
-  panel(x, 693, 600, 330, 36); txt(x, 'BLUEFIN TUNA · PERFECT SET ×2', 858, 624, 19, '#fff3d6');
+  intentPills(x, h.next, h.then);
+  txt(x, h.kgLabel, 858, 422, 72, 'rgba(255,255,255,.96)');
+  txt(x, h.landLabel, 858, 592, 40, '#ffd98a');
+  panel(x, 693, 600, 330, 36); txt(x, h.fishLabel, 858, 624, 19, '#fff3d6');
   panel(x, 1036, 214, 224, 196);
   txt(x, 'FIGHT LEDGER', 1148, 244, 20, '#ffd98a');
-  const rows = [['Fish','BLUEFIN 91 KG'],['Price','320 ×2 SET'],['Distance','74 m'],
-    ['Stamina','52'],['Drag','HEAVY'],['Snap risk','72%']];
-  rows.forEach((r, i) => { txt(x, r[0], 1056, 278 + i * 23, 17, '#cfe9f5', 'left', 'normal');
+  h.rows.forEach((r, i) => { txt(x, r[0], 1056, 278 + i * 23, 17, '#cfe9f5', 'left', 'normal');
     txt(x, r[1], 1242, 278 + i * 23, 17, i === 5 ? '#f2a49a' : '#fff', 'right'); });
-  tensionBar(x, 72, 'TENSION');
-  planStrip(x, '91 KG × 320 ×2 PERFECT SET = LAND 58,240', 'SNAP = 0 · LURE LOST');
-  cardRow(x, CARDS_UI, 2); footer(x);
+  tensionBar(x, h.tension, 'TENSION');
+  planStrip(x, h.plan, 'SNAP = 0 · LURE LOST');
+  cardRow(x, handCards(g), h.energy, h.landed); footer(x);
 }
 function scene2(x) { // BITE: the flash, lure at the mouth, timing ring closing
   skySea(x, 560);
@@ -516,8 +563,9 @@ function scene3(x) { // LANDED: tuna at the gunwale, receipt explodes
   cardRow(x, CARDS_UI, 2); footer(x);
 }
 function scene4(x, g) { // TACKLE SHOP: press T, buy with coins, stats change
+  const h = hud(g);
   skySea(x, 470);
-  topBar(x, 23, g ? g.coins : 70720);
+  topBar(x, h.cast, g ? g.coins : 70720, h.spotLabel);
   banner(x, 'TACKLE SHOP — BUY IT, FIGHT DIFFERENT', 'Keys 1–6 or click BUY · coins spent, tackle equipped at once');
   const colors = ['#7a4e2c','#14405e','#1d7a8e','#a52a20','#5e2d7a','#1e7a3c'];
   SHOP_ITEMS.forEach((it, i) => {
@@ -535,10 +583,13 @@ function scene4(x, g) { // TACKLE SHOP: press T, buy with coins, stats change
     txt(x, owned ? 'OWNED' : 'BUY [' + (i + 1) + ']', a + 270, b + 140, 20, '#fff');
   });
   panel(x, 110, 622, 1060, 46, 'rgba(6,16,36,.94)');
-  txt(x, 'LOG: 17 LANDED · 3 SNAPPED · 5 SPAT · BEST 91 KG +58,240 · [B] BOSS FIGHT · [M] MOVE SPOT',
+  txt(x, g ? 'LOG: ' + g.landed + ' LANDED · ' + g.snapped + ' SNAPPED · ' + g.spat +
+        ' SPAT · BEST ' + g.bestKg + ' KG +' + g.bestPay.toLocaleString('en-US') +
+        ' · [B] BOSS FIGHT · [M] MOVE SPOT'
+      : 'LOG: 17 LANDED · 3 SNAPPED · 5 SPAT · BEST 91 KG +58,240 · [B] BOSS FIGHT · [M] MOVE SPOT',
       640, 652, 20, '#fff3d6');
-  planStrip(x, '91 KG × 320 ×2 PERFECT SET = LAND 58,240', 'BUY: KEYS 1–6 / CLICK');
-  cardRow(x, CARDS_UI, 2); footer(x);
+  planStrip(x, h.plan, 'BUY: KEYS 1–6 / CLICK');
+  cardRow(x, handCards(g), h.energy, h.landed); footer(x);
 }
 const SCENES = [scene1, scene2, scene3, scene4];
 
@@ -643,13 +694,44 @@ function simulate() {
   out.push('boss fight: Blue Marlin 180kg perfect payout=' + (180 * 420 * 2) +
     ' end=' + g.phase + ' coins=' + g.coins + ' casts=' + g.cast);
   assert(g.phase === 'landed' && g.coins === 12480 - 4200 + 180 * 420 * 2, 'boss landed pays');
+  // every species reachable: union of the actual spot pools (M cycles spots)
+  g = newGame(29); const union = new Set(), perHab = {};
+  for (let i = 0; i < SPOTS.length; i++) { moveSpot(g, i);
+    for (const s of spotPool(g)) union.add(s[0]);
+    perHab[spotHabitat(g)] = spotPool(g).length; }
+  assert(union.size === 48, 'union of spot pools = 48, got ' + union.size);
+  assert(Object.keys(perHab).length === 9, '9 habitats have spots');
+  out.push('reachable: union spot pools=' + union.size + '/48 species, habitats=' +
+    Object.entries(perHab).map(([k, v]) => k + ':' + v).join(' '));
+  // HUD is live state, not hardcoded: numbers move as the game moves
+  g = newGame(31); const h0 = hud(g);
+  assert(h0.cast === 0 && h0.coins === 12480 && h0.tension === 0 &&
+    h0.spotLabel === 'OPEN SEA · SPOT 9/16' && h0.landed === 0, 'hud initial state');
+  castLure(g); g.fish = BLUEFIN; g.kg = 91;
+  guard = 0; while (!tickWait(g) && guard++ < 200) {}
+  hookset(g, 2); const h1 = hud(g);
+  assert(h1.cast === 1 && h1.kgLabel === '91 KG' && h1.tension === 38 &&
+    h1.plan === '91 KG × 320 ×2 PERFECT SET = LAND 58,240' &&
+    h1.rows[2][1] === g.distance + ' m' && h1.rows[3][1] === String(g.stamina),
+    'hud fight state: ' + JSON.stringify(h1.rows));
+  moveSpot(g, SPOTS.indexOf('POND SPOT 1')); g.coins += 5000; g.tension = 64;
+  const h2 = hud(g);
+  assert(h2.spotLabel === 'POND · SPOT 15/16' && h2.coins === 17480 && h2.tension === 64,
+    'hud follows spot/coins/tension');
+  const hp = hud(null); // preset frame keeps exact cover numbers
+  assert(hp.cast === 23 && hp.kgLabel === '91 KG' && hp.tension === 72 && hp.landed === 17,
+    'preset hud = cover');
+  out.push('hud live: cast ' + h0.cast + '->' + h1.cast + ', tension ' + h0.tension +
+    '->' + h1.tension + '->' + h2.tension + ', coins ' + h0.coins + '->' + h2.coins +
+    ', spot ' + h0.spotLabel + ' -> ' + h2.spotLabel + ', plan=' + h1.plan);
   out.push('content: 48 species, 72 lures, 16 spots, 6 bosses, 8 rods, 8 reels, 40 casts');
   return out;
 }
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = { SPECIES, LURES, RODS, REELS, LINES, SPOTS, BOSSES, MOVES,
     newGame, castLure, tickWait, hookset, reel, giveLine, payout, playCard,
-    SHOP_ITEMS, buyItem, animTick, spotHabitat, spotPool, moveSpot, startBoss, simulate };
+    SHOP_ITEMS, buyItem, animTick, spotHabitat, spotPool, moveSpot, startBoss,
+    reachableSpecies, hud, simulate };
 }
 if (typeof document !== 'undefined') {
   const cv = document.getElementById('c'), x = cv.getContext('2d');
@@ -659,7 +741,7 @@ if (typeof document !== 'undefined') {
     const g = newGame(42); let msg = 'Press C / click: cast the lure · T: tackle shop';
     const draw = () => {
       if (g.shopOpen) { scene4(x, g); }
-      else { scene1(x, g.anim);
+      else { scene1(x, g.anim, g); // HUD numbers all read from live state
         if (g.phase === 'bite' && g.anim.flashOn)
           txt(x, 'BITE!', 640, 250, 64, '#fff'); }
       panel(x, 240, 150, 800, 44, 'rgba(6,16,36,.92)');
