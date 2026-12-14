@@ -284,29 +284,81 @@ function panel(x, a, b, w, h, fill) { rr(x, a, b, w, h, 14); x.fillStyle = fill 
 
 function skySea(x, horizon) {
   const g = x.createLinearGradient(0, 0, 0, horizon);
-  g.addColorStop(0, '#2b1055'); g.addColorStop(.45, '#7b2d6e'); g.addColorStop(.78, '#e2603f'); g.addColorStop(1, '#f7b733');
+  g.addColorStop(0, '#1d0b45'); g.addColorStop(.34, '#5e2568'); g.addColorStop(.62, '#b23a5e');
+  g.addColorStop(.84, '#e2603f'); g.addColorStop(1, '#f7b733');
   x.fillStyle = g; x.fillRect(0, 0, W, horizon);
-  x.fillStyle = '#ffd98a'; x.beginPath(); x.arc(905, horizon - 92, 58, 0, 7); x.fill();
-  x.fillStyle = 'rgba(255,217,138,.35)'; x.beginPath(); x.arc(905, horizon - 92, 92, 0, 7); x.fill();
-  x.fillStyle = 'rgba(255,230,200,.75)';
-  for (const [cx, cy, s] of [[220,120,1],[520,84,.7],[1080,110,.9],[760,150,.55]]) {
-    x.beginPath(); x.ellipse(cx, cy, 95 * s, 20 * s, 0, 0, 7); x.fill();
-    x.beginPath(); x.ellipse(cx + 55 * s, cy + 8 * s, 70 * s, 15 * s, 0, 0, 7); x.fill(); }
-  x.fillStyle = '#3a1c5e'; // far headlands, layered
-  x.beginPath(); x.moveTo(0, horizon); x.lineTo(0, horizon - 120); x.lineTo(300, horizon - 185);
-  x.lineTo(560, horizon - 95); x.lineTo(760, horizon); x.closePath(); x.fill();
-  x.fillStyle = '#241040';
-  x.beginPath(); x.moveTo(820, horizon); x.lineTo(1050, horizon - 130); x.lineTo(1280, horizon - 70);
-  x.lineTo(1280, horizon); x.closePath(); x.fill();
+  x.fillStyle = 'rgba(255,244,214,.8)'; // early stars in the violet band
+  for (let i = 0; i < 46; i++) { const sx = (i * 271) % 1280, sy = 52 + (i * 53) % 130;
+    x.globalAlpha = .25 + (i % 4) * .18; x.fillRect(sx, sy, 2.4, 2.4); }
+  x.globalAlpha = 1;
+  // sun with layered halo + rays, low over the water
+  for (const [r, a] of [[150, .10], [112, .16], [82, .24]]) {
+    x.fillStyle = 'rgba(255,196,110,' + a + ')';
+    x.beginPath(); x.arc(905, horizon - 92, r, 0, 7); x.fill(); }
+  x.strokeStyle = 'rgba(255,214,140,.30)'; x.lineWidth = 5;
+  for (let i = 0; i < 9; i++) { const a = Math.PI * (1.08 + i * .105);
+    x.beginPath(); x.moveTo(905 + Math.cos(a) * 70, horizon - 92 + Math.sin(a) * 70);
+    x.lineTo(905 + Math.cos(a) * 128, horizon - 92 + Math.sin(a) * 128); x.stroke(); }
+  const sun = x.createRadialGradient(888, horizon - 112, 8, 905, horizon - 92, 60);
+  sun.addColorStop(0, '#fff3cf'); sun.addColorStop(.7, '#ffd98a'); sun.addColorStop(1, '#f7a83c');
+  x.fillStyle = sun; x.beginPath(); x.arc(905, horizon - 92, 58, 0, 7); x.fill();
+  // shaded cloud banks: dark violet bellies, lit rims
+  for (const [cx, cy, s] of [[220,122,1],[520,86,.72],[1085,112,.92],[745,158,.55],[90,196,.6]]) {
+    x.fillStyle = 'rgba(74,34,92,.78)';
+    x.beginPath(); x.ellipse(cx, cy + 9 * s, 100 * s, 19 * s, 0, 0, 7); x.fill();
+    x.fillStyle = 'rgba(255,205,170,.82)';
+    x.beginPath(); x.ellipse(cx - 14 * s, cy, 92 * s, 18 * s, 0, 0, 7); x.fill();
+    x.beginPath(); x.ellipse(cx + 48 * s, cy + 4 * s, 66 * s, 14 * s, 0, 0, 7); x.fill();
+    x.fillStyle = 'rgba(255,236,205,.9)';
+    x.beginPath(); x.ellipse(cx - 30 * s, cy - 8 * s, 52 * s, 11 * s, 0, 0, 7); x.fill(); }
+  x.strokeStyle = 'rgba(30,16,54,.85)'; x.lineWidth = 2.4; // distant gulls
+  for (const [gx, gy, s] of [[360,205,1],[412,222,.75],[1010,196,.85]]) {
+    x.beginPath(); x.moveTo(gx - 13 * s, gy); x.quadraticCurveTo(gx - 4 * s, gy - 8 * s, gx, gy);
+    x.quadraticCurveTo(gx + 5 * s, gy - 8 * s, gx + 14 * s, gy); x.stroke(); }
+  // three headland layers with sunset rim light
+  const ridge = (pts, fill, rim) => { x.fillStyle = fill; x.beginPath();
+    x.moveTo(pts[0][0], horizon); for (const p of pts) x.lineTo(p[0], horizon + p[1]);
+    x.lineTo(pts[pts.length - 1][0], horizon); x.closePath(); x.fill();
+    x.strokeStyle = rim; x.lineWidth = 2.6; x.beginPath();
+    x.moveTo(pts[0][0], horizon + pts[0][1]);
+    for (const p of pts.slice(1)) x.lineTo(p[0], horizon + p[1]); x.stroke(); };
+  ridge([[0,-96],[210,-168],[430,-118],[640,-152],[830,-70]], '#4a2568', 'rgba(255,170,120,.55)');
+  ridge([[700,-58],[930,-138],[1120,-92],[1280,-122]], '#3a1c5e', 'rgba(255,170,120,.45)');
+  ridge([[0,-118],[300,-185],[560,-95],[760,-8]], '#2c154e', 'rgba(255,150,105,.6)');
+  ridge([[820,-6],[1050,-130],[1280,-70]], '#1e0e3c', 'rgba(255,150,105,.5)');
+  // tiny distant boat silhouette on the glitter
+  x.fillStyle = 'rgba(20,12,40,.9)';
+  x.beginPath(); x.moveTo(1122, horizon - 4); x.lineTo(1178, horizon - 4);
+  x.lineTo(1166, horizon + 7); x.lineTo(1134, horizon + 7); x.closePath(); x.fill();
+  x.fillRect(1147, horizon - 26, 3, 23);
+  x.beginPath(); x.moveTo(1150, horizon - 26); x.lineTo(1150, horizon - 5);
+  x.lineTo(1172, horizon - 5); x.closePath(); x.fill();
   const sea = x.createLinearGradient(0, horizon, 0, H);
-  sea.addColorStop(0, '#1b7f8e'); sea.addColorStop(.35, '#0f5e78'); sea.addColorStop(1, '#07263f');
+  sea.addColorStop(0, '#2a93a0'); sea.addColorStop(.22, '#177084');
+  sea.addColorStop(.55, '#0d4f6e'); sea.addColorStop(1, '#06223a');
   x.fillStyle = sea; x.fillRect(0, horizon, W, H - horizon);
-  x.strokeStyle = 'rgba(255,210,130,.55)'; x.lineWidth = 3; // sun glitter path
-  for (let i = 0; i < 16; i++) { const y = horizon + 14 + i * 17, w = 40 + i * 13;
-    x.beginPath(); x.moveTo(905 - w / 2 + (i % 3) * 22 - 22, y); x.lineTo(905 + w / 2, y); x.stroke(); }
-  x.strokeStyle = 'rgba(180,235,245,.35)'; x.lineWidth = 2;
-  for (let i = 0; i < 22; i++) { const y = horizon + 10 + (i * 37) % 300, sx = (i * 173) % 1240;
-    x.beginPath(); x.moveTo(sx, y); x.quadraticCurveTo(sx + 30, y - 6, sx + 62, y); x.stroke(); }
+  x.fillStyle = 'rgba(255,190,110,.20)'; x.fillRect(0, horizon, W, 5); // horizon glow line
+  for (let i = 0; i < 7; i++) { // rolling swell bands, darker toward viewer
+    const y = horizon + 26 + i * 42;
+    x.fillStyle = 'rgba(6,34,58,' + (.10 + i * .035) + ')';
+    x.beginPath(); x.moveTo(0, y);
+    for (let sx = 0; sx <= 1280; sx += 160)
+      x.quadraticCurveTo(sx + 80, y - 13 - (i % 3) * 4, sx + 160, y);
+    x.lineTo(1280, y + 22); x.lineTo(0, y + 22); x.closePath(); x.fill(); }
+  x.strokeStyle = 'rgba(255,216,140,.65)'; x.lineWidth = 3.4; // sun glitter path
+  for (let i = 0; i < 17; i++) { const y = horizon + 13 + i * 16, w = 36 + i * 14;
+    const off = ((i * 47) % 53) - 26;
+    x.beginPath(); x.moveTo(905 - w / 2 + off, y); x.lineTo(905 + w / 2 + off * .4, y); x.stroke(); }
+  x.strokeStyle = 'rgba(190,240,248,.42)'; x.lineWidth = 2.2; // foam-capped wavelets
+  for (let i = 0; i < 30; i++) { const y = horizon + 12 + (i * 41) % 300, sx = (i * 173) % 1220;
+    x.beginPath(); x.moveTo(sx, y); x.quadraticCurveTo(sx + 26, y - 7, sx + 56, y); x.stroke();
+    if (i % 3 === 0) { x.fillStyle = 'rgba(235,252,255,.75)';
+      x.beginPath(); x.ellipse(sx + 28, y - 5, 9, 2.6, 0, 0, 7); x.fill(); } }
+  // foreground spray droplets framing the action
+  x.fillStyle = 'rgba(228,248,255,.85)';
+  for (let i = 0; i < 20; i++) { const fx = i < 10 ? (i * 37) % 210 : 1080 + (i * 41) % 190;
+    const fy = horizon + 44 + (i * 61) % 150;
+    x.beginPath(); x.arc(fx, fy, 2 + (i % 3), 0, 7); x.fill(); }
 }
 function splash(x, cx, cy, s) {
   x.fillStyle = 'rgba(230,250,255,.92)';
@@ -329,7 +381,34 @@ function drawTuna(x, cx, cy, s, ang) {
   x.quadraticCurveTo(120, -104, 238, -30); x.quadraticCurveTo(262, -12, 262, 0);
   x.quadraticCurveTo(262, 14, 236, 34); x.quadraticCurveTo(110, 100, -95, 92);
   x.quadraticCurveTo(-232, 76, -285, 6); x.closePath(); x.fill();
-  x.strokeStyle = 'rgba(10,40,80,.5)'; x.lineWidth = 2; x.stroke();
+  x.save(); x.clip(); // painted detail kept inside the torpedo silhouette
+  const sheen = x.createLinearGradient(-285, -95, 262, 60);
+  sheen.addColorStop(0, 'rgba(255,255,255,.30)'); sheen.addColorStop(.35, 'rgba(255,255,255,0)');
+  sheen.addColorStop(.72, 'rgba(90,200,220,.16)'); sheen.addColorStop(1, 'rgba(6,26,58,.28)');
+  x.fillStyle = sheen; x.fillRect(-290, -110, 560, 220);
+  x.fillStyle = 'rgba(16,64,120,.55)'; // dark blue back saddle
+  x.beginPath(); x.moveTo(-285, -18); x.quadraticCurveTo(-120, -104, 120, -100);
+  x.quadraticCurveTo(230, -70, 262, -22); x.quadraticCurveTo(80, -46, -90, -40);
+  x.quadraticCurveTo(-220, -34, -285, -18); x.closePath(); x.fill();
+  x.fillStyle = 'rgba(64,190,205,.5)'; // iridescent lateral stripe
+  x.beginPath(); x.moveTo(-268, -6); x.quadraticCurveTo(0, -34, 252, -8);
+  x.quadraticCurveTo(0, 6, -252, 14); x.closePath(); x.fill();
+  x.strokeStyle = 'rgba(220,242,248,.34)'; x.lineWidth = 1.7; // scale rows
+  for (let r = 0; r < 6; r++) for (let i = 0; i < 15; i++) {
+    const sx = -205 + i * 31 + (r % 2) * 15, sy = -52 + r * 21;
+    x.beginPath(); x.arc(sx, sy, 17, .25, 2.55); x.stroke(); }
+  x.strokeStyle = 'rgba(10,44,84,.30)';
+  for (let r = 0; r < 4; r++) for (let i = 0; i < 13; i++) {
+    const sx = -180 + i * 34 + (r % 2) * 16, sy = 8 + r * 20;
+    x.beginPath(); x.arc(sx, sy, 18, .25, 2.55); x.stroke(); }
+  x.fillStyle = 'rgba(255,255,255,.20)'; // wet highlight along the flank
+  x.beginPath(); x.ellipse(-40, -58, 190, 17, -.05, 0, 7); x.fill();
+  x.restore();
+  x.strokeStyle = 'rgba(10,40,80,.55)'; x.lineWidth = 2;
+  x.beginPath(); x.moveTo(-285, 6); x.quadraticCurveTo(-235, -78, -90, -94);
+  x.quadraticCurveTo(120, -104, 238, -30); x.quadraticCurveTo(262, -12, 262, 0);
+  x.quadraticCurveTo(262, 14, 236, 34); x.quadraticCurveTo(110, 100, -95, 92);
+  x.quadraticCurveTo(-232, 76, -285, 6); x.closePath(); x.stroke();
   x.fillStyle = '#0f2c56'; // first dorsal
   x.beginPath(); x.moveTo(-70, -90); x.quadraticCurveTo(-30, -150, 28, -96);
   x.quadraticCurveTo(-20, -84, -70, -90); x.fill();
@@ -367,20 +446,50 @@ function drawTuna(x, cx, cy, s, ang) {
 function drawAnglerRod(x, mouthX, mouthY, bend) {
   x.fillStyle = '#5a3a22'; x.beginPath(); // boat hull + gunwale
   x.moveTo(58, 612); x.lineTo(430, 612); x.lineTo(392, 668); x.lineTo(104, 668); x.closePath(); x.fill();
+  x.save(); x.clip(); // hull planks + sunset sheen + waterline
+  x.strokeStyle = 'rgba(30,16,6,.55)'; x.lineWidth = 3;
+  for (const py of [626, 642, 656]) { x.beginPath(); x.moveTo(50, py); x.lineTo(438, py); x.stroke(); }
+  x.fillStyle = 'rgba(255,170,100,.22)'; x.fillRect(50, 612, 388, 10);
+  x.fillStyle = 'rgba(10,60,80,.5)'; x.fillRect(50, 652, 388, 18);
+  x.restore();
   x.fillStyle = '#7a4e2c'; x.fillRect(50, 598, 388, 17);
+  x.fillStyle = '#96683a'; x.fillRect(50, 598, 388, 5);
+  x.fillStyle = '#14405e'; rr(x, 96, 566, 62, 34, 6); x.fill(); // tackle box on deck
+  x.fillStyle = '#e8b64c'; x.fillRect(96, 580, 62, 5); x.fillRect(120, 574, 14, 9);
+  x.fillStyle = '#8a2f28'; x.beginPath(); // bait bucket
+  x.moveTo(356, 570); x.lineTo(392, 570); x.lineTo(387, 600); x.lineTo(361, 600); x.closePath(); x.fill();
+  x.strokeStyle = '#c8ccd2'; x.lineWidth = 2.6;
+  x.beginPath(); x.arc(374, 570, 16, Math.PI, 0); x.stroke();
   x.fillStyle = '#2c4a6e'; x.fillRect(196, 520, 26, 82); x.fillRect(232, 520, 26, 82); // legs braced
   x.fillStyle = '#1c1c22'; x.fillRect(190, 596, 38, 12); x.fillRect(226, 596, 38, 12);
   x.save(); x.translate(228, 522); x.rotate(-.34); // torso leaning back against the fish
-  x.fillStyle = '#b8322a'; rr(x, -34, -118, 70, 124, 22); x.fill();
-  x.fillStyle = '#e8b64c'; x.fillRect(-34, -26, 70, 11);
+  const jacket = x.createLinearGradient(-34, -118, 36, 6);
+  jacket.addColorStop(0, '#d64535'); jacket.addColorStop(.6, '#b8322a'); jacket.addColorStop(1, '#8a2018');
+  x.fillStyle = jacket; rr(x, -34, -118, 70, 124, 22); x.fill();
+  x.fillStyle = '#e8b64c'; x.fillRect(-34, -26, 70, 11); // belt
+  x.fillStyle = 'rgba(255,220,150,.85)'; x.fillRect(-4, -116, 7, 88); // zipper placket
+  x.fillStyle = '#14405e'; rr(x, -30, -92, 24, 30, 6); x.fill(); // chest pocket
+  x.fillStyle = '#ffd98a'; x.fillRect(-30, -92, 24, 6);
   x.restore();
   x.fillStyle = '#f2c49b'; x.beginPath(); x.arc(196, 392, 27, 0, 7); x.fill(); // head
+  x.fillStyle = '#6e4a2f'; x.beginPath(); // beard + jaw shade
+  x.arc(202, 404, 19, .15, Math.PI - .4); x.quadraticCurveTo(196, 424, 184, 406); x.closePath(); x.fill();
+  x.fillStyle = '#241a12'; x.beginPath(); x.arc(210, 390, 3.2, 0, 7); x.fill(); // eye on the fish
+  x.strokeStyle = '#a86a42'; x.lineWidth = 2.6; // nose + grin strain
+  x.beginPath(); x.moveTo(220, 394); x.lineTo(226, 400); x.stroke();
   x.fillStyle = '#14405e'; x.beginPath(); x.ellipse(196, 370, 46, 13, -.12, 0, 7); x.fill(); // cap
   x.fillRect(172, 340, 50, 32);
+  x.fillStyle = '#e8b64c'; x.fillRect(172, 362, 50, 7); // cap band
+  x.fillStyle = '#0e2c44'; x.beginPath(); x.ellipse(228, 374, 24, 7, .18, 0, 7); x.fill(); // peak
   const handX = 292, handY = 468, tipX = 640, tipY = 300 - bend * 60;
   x.strokeStyle = '#b8322a'; x.lineWidth = 21; x.lineCap = 'round'; // arms to the grip
   x.beginPath(); x.moveTo(216, 448); x.quadraticCurveTo(268, 452, handX, handY); x.stroke();
   x.beginPath(); x.moveTo(224, 478); x.quadraticCurveTo(262, 500, 282, 496); x.stroke();
+  x.fillStyle = '#e8b64c'; // fighting gloves gripping butt + foregrip
+  x.beginPath(); x.arc(handX, handY, 13, 0, 7); x.fill();
+  x.beginPath(); x.arc(282, 496, 12, 0, 7); x.fill();
+  x.strokeStyle = '#8a6a1e'; x.lineWidth = 2.4;
+  x.beginPath(); x.arc(handX, handY, 8, -.6, 2.2); x.stroke();
   x.strokeStyle = '#26303c'; x.lineWidth = 9; // rod butt + grip
   x.beginPath(); x.moveTo(262, 508); x.lineTo(handX + 26, handY - 8); x.stroke();
   x.fillStyle = '#c8ccd2'; x.beginPath(); x.arc(306, 492, 21, 0, 7); x.fill(); // reel body
@@ -447,13 +556,25 @@ function intentPills(x, next, then) {
   rr(x, 748, 150, 196, 44, 12); x.fillStyle = '#14405e'; x.fill(); x.stroke();
   txt(x, 'THEN ' + then, 846, 179, 23, '#cfe9f5');
 }
-function tensionBar(x, pct, label) {
-  panel(x, 150, 676, 470, 34, 'rgba(6,16,36,.9)');
-  const w = 452 * Math.min(100, pct) / 100;
-  const g = x.createLinearGradient(159, 0, 611, 0);
-  g.addColorStop(0, '#3fae5a'); g.addColorStop(.6, '#e8b64c'); g.addColorStop(1, '#d63a2a');
-  x.fillStyle = g; rr(x, 159, 684, w, 18, 8); x.fill();
-  txt(x, label + ' ' + pct + '%', 385, 699, 19, '#fff');
+function tensionBar(x, pct, label) { // drag needle over green/yellow/red zones
+  panel(x, 150, 666, 470, 48, 'rgba(6,16,36,.92)');
+  const x0 = 168, x1 = 602, y = 686;
+  const zones = [[0, 55, '#2f9e4f'], [55, 80, '#e8b64c'], [80, 100, '#d63a2a']];
+  for (const [a, b, c] of zones) { x.fillStyle = c;
+    rr(x, x0 + (x1 - x0) * a / 100, y - 7, (x1 - x0) * (b - a) / 100, 14, 6); x.fill(); }
+  x.strokeStyle = 'rgba(255,255,255,.85)'; x.lineWidth = 1.6; // zone ticks
+  for (const t of [0, 25, 55, 80, 100]) { const tx = x0 + (x1 - x0) * t / 100;
+    x.beginPath(); x.moveTo(tx, y - 10); x.lineTo(tx, y + 10); x.stroke(); }
+  const nx = x0 + (x1 - x0) * Math.min(100, pct) / 100; // the needle
+  x.fillStyle = '#fff'; x.strokeStyle = '#241040'; x.lineWidth = 2;
+  x.beginPath(); x.moveTo(nx, y - 20); x.lineTo(nx - 9, y - 34); x.lineTo(nx + 9, y - 34);
+  x.closePath(); x.fill(); x.stroke();
+  x.beginPath(); x.moveTo(nx, y - 20); x.lineTo(nx, y + 12); x.stroke();
+  x.fillStyle = '#241040'; x.beginPath(); x.arc(nx, y, 4.5, 0, 7); x.fill();
+  txt(x, label + ' ' + pct + '%', 385, 681, 16, '#fff');
+  txt(x, 'SAFE', x0 + (x1 - x0) * .27, y + 24, 11, '#9fe8b0');
+  txt(x, 'DRAG!', x0 + (x1 - x0) * .675, y + 24, 11, '#ffd98a');
+  txt(x, 'SNAP', x0 + (x1 - x0) * .90, y + 24, 11, '#f2a49a');
 }
 function planStrip(x, plan, right) {
   panel(x, 120, 718, 1040, 46, 'rgba(6,16,36,.94)');
@@ -461,6 +582,62 @@ function planStrip(x, plan, right) {
   txt(x, 'PLAN', 172, 748, 19, '#241040');
   txt(x, plan, 226, 750, 25, '#fff3d6', 'left');
   txt(x, right, 1144, 750, 21, '#f2a49a', 'right');
+}
+function cardArt(x, name, cx, cy) { // mini painted art per tackle card
+  x.save(); x.translate(cx, cy); x.lineCap = 'round';
+  if (name === 'Heavy Drag') { // lever-drag reel with star drag
+    x.fillStyle = '#39424e'; x.beginPath(); x.arc(0, 0, 15, 0, 7); x.fill();
+    x.fillStyle = '#c8ccd2'; x.beginPath(); x.arc(0, 0, 10, 0, 7); x.fill();
+    x.strokeStyle = '#7a4e2c'; x.lineWidth = 2.4;
+    for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3;
+      x.beginPath(); x.moveTo(0, 0); x.lineTo(Math.cos(a) * 9, Math.sin(a) * 9); x.stroke(); }
+    x.strokeStyle = '#39424e'; x.lineWidth = 4;
+    x.beginPath(); x.moveTo(10, 8); x.lineTo(24, 16); x.stroke();
+    x.fillStyle = '#e8b64c'; x.beginPath(); x.arc(26, 17, 5, 0, 7); x.fill();
+    x.strokeStyle = '#d63a2a'; x.lineWidth = 3; // drag arrow easing tension
+    x.beginPath(); x.arc(0, 0, 21, -2.4, -.7); x.stroke();
+    x.beginPath(); x.moveTo(19, -9); x.lineTo(24, -3); x.lineTo(15, -2); x.closePath();
+    x.fillStyle = '#d63a2a'; x.fill();
+  } else if (name === 'Braid Leader') { // braided leader + snap swivel + hook
+    x.strokeStyle = '#14405e'; x.lineWidth = 3;
+    for (const d of [-4, 4]) { x.beginPath();
+      for (let i = 0; i <= 6; i++) { const px = -26 + i * 7, py = d * (i % 2 ? 1 : -1) - 6;
+        i ? x.lineTo(px, py) : x.moveTo(px, py); } x.stroke(); }
+    x.strokeStyle = '#9aa4ae'; x.lineWidth = 3;
+    x.beginPath(); x.arc(20, -4, 6, 0, 7); x.stroke(); // swivel ring
+    x.beginPath(); x.moveTo(24, 2); x.quadraticCurveTo(34, 14, 22, 18);
+    x.quadraticCurveTo(13, 20, 14, 11); x.stroke(); // hook curve
+    x.beginPath(); x.moveTo(14, 11); x.lineTo(20, 8); x.stroke(); // barb
+  } else if (name === 'Minnow Lure') { // silver-blue minnow plug with trebles
+    const lg = x.createLinearGradient(0, -10, 0, 10);
+    lg.addColorStop(0, '#1d5f9e'); lg.addColorStop(.6, '#cfe3ea'); lg.addColorStop(1, '#f4f7f5');
+    x.fillStyle = lg; x.beginPath(); x.ellipse(0, -2, 27, 10, -.12, 0, 7); x.fill();
+    x.fillStyle = '#e2603f'; x.beginPath(); x.ellipse(-19, 1, 7, 5, 0, 0, 7); x.fill();
+    x.fillStyle = '#0a1626'; x.beginPath(); x.arc(-17, -6, 3, 0, 7); x.fill();
+    x.strokeStyle = '#9aa4ae'; x.lineWidth = 2.4;
+    for (const hx of [-8, 14]) { x.beginPath(); x.moveTo(hx, 7); x.lineTo(hx, 14); x.stroke();
+      for (const d of [-5, 0, 5]) { x.beginPath(); x.moveTo(hx, 14);
+        x.quadraticCurveTo(hx + d, 21, hx + d * 1.5, 15); x.stroke(); } }
+  } else if (name === 'Gaff') { // gaff pole + steel hook
+    x.strokeStyle = '#7a4e2c'; x.lineWidth = 5;
+    x.beginPath(); x.moveTo(-24, 18); x.lineTo(14, -12); x.stroke();
+    x.strokeStyle = '#c8ccd2'; x.lineWidth = 4;
+    x.beginPath(); x.moveTo(14, -12); x.quadraticCurveTo(30, -20, 28, -4);
+    x.quadraticCurveTo(27, 4, 19, 2); x.stroke();
+    x.fillStyle = '#e8b64c'; x.fillRect(-28, 12, 10, 7); // grip wrap
+  } else { // Chum Slick: bucket + oil slick calling fish up
+    x.fillStyle = '#5e2d7a'; x.beginPath();
+    x.moveTo(-15, -8); x.lineTo(15, -8); x.lineTo(11, 16); x.lineTo(-11, 16); x.closePath(); x.fill();
+    x.fillStyle = '#8a5aa8'; x.fillRect(-16, -13, 32, 7);
+    x.strokeStyle = '#39424e'; x.lineWidth = 2.4;
+    x.beginPath(); x.arc(0, -12, 14, Math.PI, 0); x.stroke();
+    x.fillStyle = 'rgba(94,45,122,.55)';
+    x.beginPath(); x.ellipse(4, 21, 26, 5, 0, 0, 7); x.fill();
+    x.fillStyle = '#e8c832';
+    for (const [dx, dy] of [[-18, 18], [16, 24], [26, 16]]) {
+      x.beginPath(); x.arc(dx, dy, 2.6, 0, 7); x.fill(); }
+  }
+  x.restore();
 }
 function cardRow(x, cards, energy, landed) {
   x.fillStyle = '#e08a3c'; x.beginPath(); x.arc(108, 812, 42, 0, 7); x.fill();
@@ -471,8 +648,9 @@ function cardRow(x, cards, energy, landed) {
     rr(x, a, 772, 162, 82, 12); x.fillStyle = '#f6ecd8'; x.fill();
     x.strokeStyle = i === 4 ? '#e8b64c' : '#8a6a3a'; x.lineWidth = i === 4 ? 4 : 2; x.stroke();
     rr(x, a + 6, 778, 150, 27, 8); x.fillStyle = c[2]; x.fill();
-    txt(x, c[0], a + 81, 797, 17, '#fff');
-    txt(x, c[1], a + 81, 830, 16, '#3a2c18', 'center', 'normal');
+    txt(x, c[0], a + 88, 797, 16.5, '#fff');
+    cardArt(x, c[0], a + 34, 828);
+    txt(x, c[1], a + 104, 834, 15, '#3a2c18', 'center', 'normal');
     x.fillStyle = '#14405e'; x.beginPath(); x.arc(a + 17, 791, 12, 0, 7); x.fill();
     txt(x, String(c[3]), a + 17, 797, 16, '#fff');
   });
@@ -483,15 +661,65 @@ function cardRow(x, cards, energy, landed) {
   txt(x, 'LANDED ' + (landed === undefined ? 17 : landed), 1160, 848, 16, '#cfe9f5');
 }
 function footer(x) {
-  x.fillStyle = 'rgba(4,10,24,.95)'; x.fillRect(0, 858, W, 15);
-  txt(x, '48 SPECIES · 72 LURE FORMS · 16 SPOTS · 6 BOSSES · 8 RODS · 8 REELS · 40 CASTS A RUN',
-      640, 870, 14.5, '#ffd98a');
+  x.fillStyle = 'rgba(4,10,24,.95)'; x.fillRect(0, 856, W, 17);
+  txt(x, '48 SPECIES · 72 LURE FORMS · 16 SPOTS · 9 HABITATS · 6 BOSSES · 8 RODS · 8 REELS · 6 LINES · 5 FIGHT MOVES · 40 CASTS',
+      640, 870, 16, '#ffd98a');
 }
 const CARDS_UI = [
   ['Heavy Drag','Tension −20','#7a4e2c',1],['Braid Leader','Wider flash','#14405e',1],
   ['Minnow Lure','Bite comes fast','#1d7a8e',1],['Gaff','Landed +10%','#a52a20',2],
   ['Chum Slick','Next fish ×2','#5e2d7a',2],
 ];
+
+function miniFish(x, cx, cy, s, color) { // codex silhouette
+  x.save(); x.translate(cx, cy); x.scale(s, s); x.fillStyle = color;
+  x.beginPath(); x.moveTo(-26, 0); x.quadraticCurveTo(-8, -11, 14, -7);
+  x.quadraticCurveTo(24, -3, 24, 0); x.quadraticCurveTo(24, 4, 13, 8);
+  x.quadraticCurveTo(-9, 11, -26, 0); x.fill();
+  x.beginPath(); x.moveTo(22, 0); x.lineTo(34, -10); x.lineTo(33, 0); x.lineTo(34, 10);
+  x.closePath(); x.fill();
+  x.beginPath(); x.moveTo(-2, -8); x.quadraticCurveTo(4, -16, 10, -7); x.closePath(); x.fill();
+  x.fillStyle = '#0a1626'; x.beginPath(); x.arc(-17, -2, 2.2, 0, 7); x.fill();
+  x.restore();
+}
+function codexStrip(x) { // species codex, base weights straight from the table
+  panel(x, 16, 214, 162, 222);
+  txt(x, 'CODEX · 48', 97, 242, 19, '#ffd98a');
+  const rows = [['BLUEFIN', '45.5 KG', '#1d5f9e'], ['MARLIN', '120 KG', '#2a4a9e'],
+    ['MAHI-MAHI', '14 KG', '#3fae7a'], ['TARPON', '36 KG', '#9fb6c2'],
+    ['ARAPAIMA', '85 KG', '#8a5a3a']];
+  rows.forEach((r, i) => { const y = 268 + i * 34;
+    miniFish(x, 50, y - 4, .82, r[2]);
+    txt(x, r[0], 90, y, 13, '#e8f2f8', 'left');
+    txt(x, r[1] + ' BASE', 90, y + 15, 11.5, '#ffd98a', 'left', 'normal'); });
+}
+function interlock(x, mouthX, mouthY, perfect) {
+  // Visible system chain: 1 hookset -> 2 drag needle -> 3 tackle cards -> 4 price.
+  const chips = [
+    [452, 492, 176, perfect ? '1 · PERFECT SET' : '1 · HOOKSET'],
+    [548, 636, 168, '2 · DRAG NEEDLE'],
+    [540, 756, 200, '3 · TACKLE CARDS'],
+    [956, 676, 150, perfect ? '4 · PRICE ×2' : '4 · PRICE'],
+  ];
+  const pts = [[mouthX, mouthY], [480, 692], [640, 772], [1031, 718]];
+  x.save(); x.strokeStyle = 'rgba(255,217,138,.95)'; x.lineWidth = 3;
+  x.setLineDash([9, 7]); x.shadowColor = 'rgba(255,180,60,.9)'; x.shadowBlur = 7;
+  x.beginPath(); x.moveTo(chips[0][0] + chips[0][2] / 2, chips[0][1] + 15);
+  for (const c of chips.slice(1)) x.lineTo(c[0] + c[2] / 2, c[1] + 15);
+  x.stroke(); x.setLineDash([]);
+  x.strokeStyle = 'rgba(255,217,138,.8)'; x.lineWidth = 2.4; // chip -> system part
+  chips.forEach((c, i) => { x.beginPath();
+    x.moveTo(c[0] + c[2] / 2, c[1] + 15); x.lineTo(pts[i][0], pts[i][1]); x.stroke();
+    x.fillStyle = '#ffd98a'; x.beginPath(); x.arc(pts[i][0], pts[i][1], 6, 0, 7); x.fill();
+    x.strokeStyle = '#241040'; x.lineWidth = 2; x.stroke();
+    x.strokeStyle = 'rgba(255,217,138,.8)'; });
+  x.restore();
+  for (const [a, b, w, s] of chips) {
+    rr(x, a, b, w, 30, 15); x.fillStyle = 'rgba(36,16,64,.94)'; x.fill();
+    x.strokeStyle = '#ffd98a'; x.lineWidth = 2.2; x.stroke();
+    txt(x, s, a + w / 2, b + 21, 15.5, '#ffe9b0');
+  }
+}
 
 // ---- the four preset frames -------------------------------------------------
 function scene1(x, a, g) { // FIGHT: bluefin leaping against a bent rod, mid-battle
@@ -504,16 +732,21 @@ function scene1(x, a, g) { // FIGHT: bluefin leaping against a bent rod, mid-bat
   topBar(x, h.cast, h.coins, h.spotLabel);
   banner(x, 'SET THE HOOK IN THE FLASH', 'Perfect set doubles the price — early or late, it spits the lure');
   intentPills(x, h.next, h.then);
+  codexStrip(x);
   txt(x, h.kgLabel, 858, 422, 72, 'rgba(255,255,255,.96)');
   txt(x, h.landLabel, 858, 592, 40, '#ffd98a');
   panel(x, 693, 600, 330, 36); txt(x, h.fishLabel, 858, 624, 19, '#fff3d6');
   panel(x, 1036, 214, 224, 196);
   txt(x, 'FIGHT LEDGER', 1148, 244, 20, '#ffd98a');
+  x.strokeStyle = 'rgba(232,182,76,.35)'; x.lineWidth = 1.4;
+  x.beginPath(); x.moveTo(1052, 256); x.lineTo(1244, 256); x.stroke();
   h.rows.forEach((r, i) => { txt(x, r[0], 1056, 278 + i * 23, 17, '#cfe9f5', 'left', 'normal');
     txt(x, r[1], 1242, 278 + i * 23, 17, i === 5 ? '#f2a49a' : '#fff', 'right'); });
   tensionBar(x, h.tension, 'TENSION');
   planStrip(x, h.plan, 'SNAP = 0 · LURE LOST');
-  cardRow(x, handCards(g), h.energy, h.landed); footer(x);
+  cardRow(x, handCards(g), h.energy, h.landed);
+  interlock(x, m.mouthX, m.mouthY, !g || g.perfect);
+  footer(x);
 }
 function scene2(x) { // BITE: the flash, lure at the mouth, timing ring closing
   skySea(x, 560);
@@ -576,7 +809,13 @@ function scene4(x, g) { // TACKLE SHOP: press T, buy with coins, stats change
     rr(x, a + 12, b + 12, 324, 44, 10); x.fillStyle = colors[i]; x.fill();
     txt(x, it[1], a + 174, b + 41, 21, '#fff');
     txt(x, it[2], a + 174, b + 88, 19, '#3a2c18', 'center', 'normal');
-    txt(x, '◎ ' + it[3].toLocaleString('en-US'), a + 104, b + 140, 28, '#7a4e2c');
+    if (it[0] === 'rod') { x.strokeStyle = '#26303c'; x.lineWidth = 5; x.lineCap = 'round';
+      x.beginPath(); x.moveTo(a + 22, b + 148); x.quadraticCurveTo(a + 52, b + 108, a + 84, b + 104); x.stroke();
+      x.strokeStyle = '#9aa4ae'; x.lineWidth = 2;
+      x.beginPath(); x.moveTo(a + 84, b + 104); x.lineTo(a + 84, b + 132); x.stroke(); }
+    else cardArt(x, { reel: 'Heavy Drag', line: 'Braid Leader', lure: 'Minnow Lure',
+      chum: 'Chum Slick', gaff: 'Gaff' }[it[0]], a + 52, b + 128);
+    txt(x, '◎ ' + it[3].toLocaleString('en-US'), a + 142, b + 140, 27, '#7a4e2c');
     rr(x, a + 208, b + 112, 124, 42, 11);
     x.fillStyle = owned ? '#5a7a52' : '#1e7a3c'; x.fill();
     x.strokeStyle = '#bfe8c8'; x.lineWidth = 2; x.stroke();
